@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kelola Pengguna – Admin IARH FUMÉ</title>
+    <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+    <div id="adminApp">
+        <div class="panel-card">
+            <div class="panel-card-head">
+                <div>
+                    <h3>Daftar Pelanggan Terdaftar</h3>
+                    <p style="font-size:12px;color:#666;margin-top:4px;">Informasi akun pembeli, kontak WhatsApp, alamat pengiriman, dan akumulasi belanja.</p>
+                </div>
+                <span id="userTotalChip" class="adm-badge">Total Pengguna: 0</span>
+            </div>
+        </div>
+
+        <div class="adm-filter-bar">
+            <input type="text" id="userSearch" class="adm-input" style="max-width:340px;" placeholder="Cari nama, email, atau nomor HP...">
+            <button type="button" id="userReset" class="btn-adm outline" style="padding:9px 14px;">Reset</button>
+        </div>
+
+        <div class="panel-card">
+            <div class="table-scroll">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Nama Lengkap</th>
+                            <th>Kontak (Email &amp; HP)</th>
+                            <th>Alamat Pengiriman</th>
+                            <th class="ctr">Total Pesanan</th>
+                            <th class="num">Total Belanja (Lunas)</th>
+                            <th>Tanggal Daftar</th>
+                        </tr>
+                    </thead>
+                    <tbody id="usersTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script src="../js/store.js"></script>
+    <script src="admin.js"></script>
+    <script>
+        (function () {
+            if (!IarhAdmin.renderAdminShell('Kelola Pengguna & Pelanggan', 'users')) return;
+
+            const searchInput = document.getElementById('userSearch');
+            const tbody = document.getElementById('usersTableBody');
+            const totalChip = document.getElementById('userTotalChip');
+
+            function renderUsers() {
+                const users = IarhStore.getUsersWithStats(searchInput.value.trim());
+                totalChip.textContent = `Total Pengguna: ${users.length} orang`;
+
+                if (users.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="7" class="ctr" style="padding:36px;color:#777;">Tidak ada data pengguna yang sesuai.</td></tr>`;
+                    return;
+                }
+
+                tbody.innerHTML = users.map(u => `
+                    <tr>
+                        <td style="font-family:monospace;color:#777;">#${u.id}</td>
+                        <td>
+                            <div style="display:flex;align-items:center;gap:10px;">
+                                <div style="width:32px;height:32px;border-radius:4px;background:#111;color:#fff;font-weight:600;display:flex;align-items:center;justify-content:center;font-size:12px;">
+                                    ${IarhStore.escapeHtml((u.nama || 'U').charAt(0).toUpperCase())}
+                                </div>
+                                <strong>${IarhStore.escapeHtml(u.nama)}</strong>
+                            </div>
+                        </td>
+                        <td>
+                            <div>${IarhStore.escapeHtml(u.email)}</div>
+                            <div style="font-size:11px;color:#777;">${IarhStore.escapeHtml(u.no_hp)}</div>
+                        </td>
+                        <td style="max-width:260px;color:#555;">${IarhStore.escapeHtml(u.alamat)}</td>
+                        <td class="ctr"><span class="adm-badge">${u.total_order} pesanan</span></td>
+                        <td class="num"><strong>${IarhStore.formatRupiah(u.total_belanja)}</strong></td>
+                        <td style="color:#666;white-space:nowrap;">${IarhStore.formatDateID(u.created_at)}</td>
+                    </tr>
+                `).join('');
+            }
+
+            searchInput.addEventListener('input', renderUsers);
+            document.getElementById('userReset').onclick = () => {
+                searchInput.value = '';
+                renderUsers();
+            };
+
+            renderUsers();
+        })();
+    </script>
+</body>
+</html>

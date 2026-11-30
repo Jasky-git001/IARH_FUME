@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pembayaran Pesanan – IARH FUMÉ</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="checkout.css">
+    <link rel="stylesheet" href="features.css">
+</head>
+<body>
+
+<header class="navbar">
+    <div class="menu-toggle" id="mobile-menu" onclick="toggleMenu()">
+        <span class="bar"></span>
+        <span class="bar"></span>
+        <span class="bar"></span>
+    </div>
+    <div class="logo">IARH FUMÉ</div>
+    <nav class="nav-links" id="nav-links">
+        <a href="index.html">Home</a>
+        <a href="products.html">Catalog</a>
+        <a href="orders.html">Orders</a>
+    </nav>
+    <a href="cart.html" class="cart-btn">
+        <img src="img/cart.png" alt="Cart" class="cart-icon">
+        <span id="cartBadge" class="cart-badge">0</span>
+    </a>
+</header>
+
+<section class="page-shell">
+    <div class="page-container">
+        <div style="text-align:center;margin-bottom:28px;">
+            <span class="status-badge" style="margin-bottom:10px;">MIDTRANS SNAP SANDBOX</span>
+            <h1 style="font-size:28px;letter-spacing:4px;text-transform:uppercase;font-weight:500;">Selesaikan Pembayaran</h1>
+            <p style="font-size:13px;color:#666;margin-top:6px;">Invoice: <strong id="payInvoice">-</strong></p>
+        </div>
+
+        <div class="payment-wrap">
+            <div class="payment-head">
+                <div>
+                    <div style="font-size:16px;letter-spacing:3px;font-weight:600;">IARH FUMÉ OFFICIAL</div>
+                    <div style="font-size:12px;color:#bbb;margin-top:4px;" id="payOrderCode">Order ID: -</div>
+                </div>
+                <div style="text-align:right;">
+                    <div style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#bbb;">Total Tagihan</div>
+                    <div style="font-size:22px;font-weight:600;margin-top:2px;" id="payTotal">Rp 0</div>
+                </div>
+            </div>
+
+            <div class="payment-body">
+                <div style="padding:14px 16px;background:#fafafa;border:1px solid rgba(0,0,0,0.12);border-radius:4px;font-size:12px;line-height:1.6;color:#444;margin-bottom:24px;">
+                    <strong>Mode Simulasi Transaksi (Sandbox):</strong> Tidak ada saldo sungguhan yang didebit. Pilih saluran pembayaran di bawah lalu klik tombol konfirmasi pembayaran untuk memverifikasi pesanan secara otomatis.
+                </div>
+
+                <label style="display:block;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#444;margin-bottom:12px;font-weight:600;">Pilih Saluran Pembayaran</label>
+                <div class="payment-grid">
+                    <label class="payment-option">
+                        <input type="radio" name="pay_channel" value="QRIS (Midtrans Sandbox)" checked data-box="qris">
+                        <div class="payment-card">
+                            <img src="https://upload.wikimedia.org/wikipedia/commons/a/a2/Logo_QRIS.svg" alt="QRIS">
+                            <span>QRIS / E-Wallet</span>
+                        </div>
+                    </label>
+                    <label class="payment-option">
+                        <input type="radio" name="pay_channel" value="Bank Transfer (BCA)" data-box="bca">
+                        <div class="payment-card">
+                            <img src="bank/BCA.webp" alt="BCA">
+                            <span>BCA Virtual Account</span>
+                        </div>
+                    </label>
+                    <label class="payment-option">
+                        <input type="radio" name="pay_channel" value="Bank Transfer (Mandiri)" data-box="mandiri">
+                        <div class="payment-card">
+                            <img src="bank/Mandiri.webp" alt="Mandiri">
+                            <span>Mandiri Bill Payment</span>
+                        </div>
+                    </label>
+                    <label class="payment-option">
+                        <input type="radio" name="pay_channel" value="Bank Transfer (BRI)" data-box="bri">
+                        <div class="payment-card">
+                            <img src="bank/BRI.png" alt="BRI">
+                            <span>BRI Virtual Account</span>
+                        </div>
+                    </label>
+                </div>
+
+                <div id="channelDetailBox" class="payment-details-box" style="display:block;"></div>
+
+                <button type="button" id="confirmPayBtn" class="btn-full" style="margin-top:10px;">
+                    Lanjutkan &amp; Simulasikan Pembayaran Berhasil
+                </button>
+
+                <div style="text-align:center;margin-top:16px;">
+                    <a href="orders.html" style="font-size:12px;color:#666;text-decoration:underline;">Bayar Nanti (Kembali ke Riwayat Pesanan)</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<footer class="footer-saff" id="contact">
+    <div class="footer-line"></div>
+    <div class="footer-bottom">© 2026 IARH FUMÉ</div>
+</footer>
+
+<script src="js/store.js"></script>
+<script src="js/storefront.js"></script>
+<script>
+(function () {
+    const user = IarhStore.getCurrentUser();
+    if (!user) {
+        window.location.href = 'login.html?redirect=' + encodeURIComponent('payment.html' + window.location.search);
+        return;
+    }
+
+    const params = new URLSearchParams(window.location.search);
+    const orderId = Number(params.get('order_id') || 0);
+    const order = IarhStore.getOrderById(orderId);
+
+    if (!order || order.user_id !== user.id) {
+        IarhStore.setFlash('error', 'Pesanan tidak ditemukan.');
+        window.location.href = 'orders.html';
+        return;
+    }
+
+    if (order.status_pembayaran === 'Pembayaran Berhasil') {
+        window.location.href = `order-success.html?order_id=${order.id}`;
+        return;
+    }
+
+    document.getElementById('payInvoice').textContent = order.invoice;
+    document.getElementById('payOrderCode').textContent = `Order ID: ${order.invoice}`;
+    document.getElementById('payTotal').textContent = IarhStore.formatRupiah(order.total_pembayaran);
+
+    const detailBox = document.getElementById('channelDetailBox');
+    const channelViews = {
+        qris: `
+            <div class="qris-card">
+                <div class="qris-header">
+                    <img src="https://upload.wikimedia.org/wikipedia/commons/a/a2/Logo_QRIS.svg" alt="QRIS" class="qris-logo-white">
+                    <span class="qris-gpn">GPN</span>
+                </div>
+                <div class="qris-body">
+                    <div class="qris-merchant">IARH FUMÉ</div>
+                    <div class="qris-nmid">NMID: ID202610280011223</div>
+                    <div class="qris-qr-container">
+                        <img src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent('IARH-FUME-' + order.invoice + '-' + order.total_pembayaran)}" alt="QRIS Code">
+                    </div>
+                    <div class="qris-instruction">Scan QRIS menggunakan M-Banking atau E-Wallet</div>
+                </div>
+            </div>
+        `,
+        bca: `<h4>BCA Virtual Account</h4><div class="account-number">8801 8291 0029 4811</div><p>A.N. <strong>Midtrans - IARH FUMÉ</strong></p>`,
+        mandiri: `<h4>Mandiri Bill Payment</h4><div class="account-number">70012 - 9918273645</div><p>A.N. <strong>Midtrans - IARH FUMÉ</strong></p>`,
+        bri: `<h4>BRI Virtual Account (BRIVA)</h4><div class="account-number">12938 0002 9182 7364</div><p>A.N. <strong>Midtrans - IARH FUMÉ</strong></p>`
+    };
+
+    function syncChannel() {
+        const checked = document.querySelector('input[name="pay_channel"]:checked');
+        const key = checked ? checked.getAttribute('data-box') : 'qris';
+        detailBox.innerHTML = channelViews[key] || channelViews.qris;
+    }
+
+    // Match initial radio to checkout choice if applicable
+    document.querySelectorAll('input[name="pay_channel"]').forEach(r => {
+        if (order.metode_pembayaran && r.value.toLowerCase().includes(order.metode_pembayaran.toLowerCase().replace('bank transfer ', ''))) {
+            r.checked = true;
+        }
+        r.addEventListener('change', syncChannel);
+    });
+    syncChannel();
+
+    document.getElementById('confirmPayBtn').onclick = () => {
+        const checked = document.querySelector('input[name="pay_channel"]:checked');
+        const method = checked ? checked.value : 'QRIS (Midtrans Sandbox)';
+        const res = IarhStore.simulatePayment(order.id, method);
+        if (!res.ok) {
+            IarhUI.showToast(res.error, true);
+            return;
+        }
+        IarhStore.setFlash('success', `Pembayaran sebesar ${IarhStore.formatRupiah(order.total_pembayaran)} berhasil diverifikasi!`);
+        window.location.href = `order-success.html?order_id=${order.id}`;
+    };
+})();
+</script>
+</body>
+</html>

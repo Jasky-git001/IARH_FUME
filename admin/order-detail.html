@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Detail Pesanan – Admin IARH FUMÉ</title>
+    <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+    <div id="adminApp">
+        <div class="panel-card">
+            <div class="panel-card-head">
+                <div>
+                    <h3 id="detInvoiceTitle">Detail Pesanan</h3>
+                    <p id="detDateSub" style="font-size:12px;color:#666;margin-top:4px;"></p>
+                </div>
+                <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                    <a id="detInvoiceLink" href="#" target="_blank" class="btn-adm outline">Lihat Invoice (PDF)</a>
+                    <a href="orders.html" class="btn-adm">← Kembali</a>
+                </div>
+            </div>
+        </div>
+
+        <div id="returnAlertHost"></div>
+
+        <div class="panel-card">
+            <div class="panel-card-head">
+                <h3>Perbarui Status Pengiriman (Admin)</h3>
+                <span style="font-size:11px;color:#555;">Pilih <strong>Dikirim</strong> agar pembeli dapat menekan <strong>Pesanan Selesai</strong> atau <strong>Ajukan Pengembalian</strong></span>
+            </div>
+            <div class="panel-card-body">
+                <form id="statusUpdateForm" class="adm-grid-3" style="align-items:end;">
+                    <div class="adm-form-group" style="margin-bottom:0;">
+                        <label for="status_pesanan">Status Alur Pesanan</label>
+                        <select id="status_pesanan" class="adm-select"></select>
+                    </div>
+                    <div class="adm-form-group" style="margin-bottom:0;">
+                        <label for="status_pembayaran">Status Pembayaran</label>
+                        <select id="status_pembayaran" class="adm-select">
+                            <option value="Menunggu Pembayaran">Menunggu Pembayaran</option>
+                            <option value="Pembayaran Berhasil">Pembayaran Berhasil</option>
+                            <option value="Gagal">Gagal</option>
+                            <option value="Kadaluarsa">Kadaluarsa</option>
+                        </select>
+                    </div>
+                    <div>
+                        <button type="submit" class="btn-adm" style="width:100%;padding:11px;">Simpan Perubahan Status</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="adm-grid-2" style="margin-bottom:24px;">
+            <div class="panel-card" style="margin-bottom:0;">
+                <div class="panel-card-head"><h3>Data Pembeli</h3></div>
+                <div class="panel-card-body" id="buyerInfoBox" style="font-size:13px;line-height:2;"></div>
+            </div>
+            <div class="panel-card" style="margin-bottom:0;">
+                <div class="panel-card-head"><h3>Pengiriman &amp; Pembayaran</h3></div>
+                <div class="panel-card-body" id="shippingInfoBox" style="font-size:13px;line-height:1.8;"></div>
+            </div>
+        </div>
+
+        <div class="panel-card">
+            <div class="panel-card-head"><h3>Rincian Produk &amp; Kalkulasi Keuntungan</h3></div>
+            <div class="table-scroll">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>Produk</th>
+                            <th class="ctr">Jumlah</th>
+                            <th class="num">Modal / Unit</th>
+                            <th class="num">Harga Jual</th>
+                            <th class="num">Subtotal</th>
+                            <th class="num">Laba Produk</th>
+                        </tr>
+                    </thead>
+                    <tbody id="detItemsBody"></tbody>
+                </table>
+            </div>
+            <div style="padding:22px 24px;background:#fafafa;border-top:1px solid rgba(0,0,0,0.08);display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:16px;">
+                <div style="padding:14px 18px;background:#fff;border:1px solid #111;border-radius:4px;">
+                    <span style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#666;display:block;">Keuntungan Bersih Pesanan Ini</span>
+                    <strong id="detNetProfit" style="font-size:18px;">Rp 0</strong>
+                    <span id="detProfitNote" style="font-size:11px;color:#777;display:block;margin-top:2px;"></span>
+                </div>
+                <div style="min-width:260px;font-size:13px;line-height:2;">
+                    <div style="display:flex;justify-content:space-between;">
+                        <span style="color:#666;">Subtotal Produk</span>
+                        <strong id="detSubtotal">Rp 0</strong>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;">
+                        <span style="color:#666;">Ongkos Kirim</span>
+                        <strong id="detOngkir">Rp 0</strong>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;border-top:1px solid rgba(0,0,0,0.12);padding-top:6px;margin-top:4px;font-size:15px;">
+                        <strong>Total Pembayaran</strong>
+                        <strong id="detTotal">Rp 0</strong>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="../js/store.js"></script>
+    <script src="admin.js"></script>
+    <script>
+        (function () {
+            if (!IarhAdmin.renderAdminShell('Detail & Kelola Status Pesanan', 'orders')) return;
+
+            const params = new URLSearchParams(window.location.search);
+            const orderId = Number(params.get('id') || 0);
+
+            function renderPage() {
+                const order = IarhStore.getOrderById(orderId);
+                if (!order) {
+                    IarhStore.setFlash('error', 'Pesanan tidak ditemukan.');
+                    window.location.href = 'orders.html';
+                    return;
+                }
+
+                document.getElementById('detInvoiceTitle').textContent = `Detail Pesanan · ${order.invoice}`;
+                document.getElementById('detDateSub').textContent = `Dipesan pada ${IarhStore.formatDateTimeID(order.tanggal)}`;
+                document.getElementById('detInvoiceLink').href = `../invoice.html?order_id=${order.id}`;
+
+                // Return request banner
+                const retHost = document.getElementById('returnAlertHost');
+                if (order.alasan_pengembalian || order.status_pesanan.includes('Pengembalian')) {
+                    retHost.innerHTML = `
+                        <div class="panel-card" style="border-color:#b91c1c;background:#fef2f2;">
+                            <div class="panel-card-body">
+                                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
+                                    <strong style="color:#991b1b;font-size:14px;">Pengajuan Pengembalian Barang dari Pembeli</strong>
+                                    <span class="adm-badge danger">${IarhStore.escapeHtml(order.status_pesanan)}</span>
+                                </div>
+                                <p style="font-size:13px;color:#7f1d1d;background:#fff;padding:12px 14px;border-radius:4px;border:1px solid #fecaca;margin-bottom:12px;">
+                                    <strong>Alasan Pembeli:</strong> "${IarhStore.escapeHtml(order.alasan_pengembalian || 'Tidak ada catatan.')}"
+                                </p>
+                                ${order.status_pesanan === 'Pengembalian Diajukan' ? `
+                                    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                                        <button type="button" id="approveRetBtn" class="btn-adm danger">Setujui Pengembalian</button>
+                                        <button type="button" id="rejectRetBtn" class="btn-adm outline">Tolak Pengembalian</button>
+                                    </div>
+                                ` : ''}
+                            </div>
+                        </div>
+                    `;
+                    if (document.getElementById('approveRetBtn')) {
+                        document.getElementById('approveRetBtn').onclick = () => {
+                            IarhStore.updateOrderStatusByAdmin(order.id, 'Pengembalian Disetujui', order.status_pembayaran);
+                            IarhAdmin.showToast('Pengembalian disetujui.');
+                            renderPage();
+                        };
+                        document.getElementById('rejectRetBtn').onclick = () => {
+                            IarhStore.updateOrderStatusByAdmin(order.id, 'Pengembalian Ditolak', order.status_pembayaran);
+                            IarhAdmin.showToast('Pengembalian ditolak.');
+                            renderPage();
+                        };
+                    }
+                } else {
+                    retHost.innerHTML = '';
+                }
+
+                // Status options
+                const statuses = ['Menunggu Pembayaran', 'Diproses', 'Dikemas', 'Dikirim', 'Pengembalian Diajukan', 'Pengembalian Disetujui', 'Pengembalian Ditolak', 'Dibatalkan'];
+                if (order.status_pesanan === 'Selesai') statuses.push('Selesai');
+                const stSelect = document.getElementById('status_pesanan');
+                stSelect.innerHTML = statuses.map(s => `<option value="${s}" ${order.status_pesanan === s ? 'selected' : ''}>${s}</option>`).join('');
+                document.getElementById('status_pembayaran').value = order.status_pembayaran;
+
+                // Buyer & Shipping
+                document.getElementById('buyerInfoBox').innerHTML = `
+                    <div style="display:flex;justify-content:space-between;"><span style="color:#777;">Nama Pembeli</span><strong>${IarhStore.escapeHtml(order.user_nama)}</strong></div>
+                    <div style="display:flex;justify-content:space-between;"><span style="color:#777;">Email</span><span>${IarhStore.escapeHtml(order.user_email)}</span></div>
+                    <div style="display:flex;justify-content:space-between;"><span style="color:#777;">Nomor WhatsApp/HP</span><span>${IarhStore.escapeHtml(order.user_hp)}</span></div>
+                `;
+                document.getElementById('shippingInfoBox').innerHTML = `
+                    <div style="margin-bottom:8px;"><span style="color:#777;display:block;font-size:11px;text-transform:uppercase;">Alamat Tujuan</span><span>${IarhStore.escapeHtml(order.alamat_pengiriman)}</span></div>
+                    ${order.catatan ? `<div style="margin-bottom:8px;"><span style="color:#777;display:block;font-size:11px;text-transform:uppercase;">Catatan Pembeli</span><em>"${IarhStore.escapeHtml(order.catatan)}"</em></div>` : ''}
+                    <div style="display:flex;justify-content:space-between;border-top:1px solid rgba(0,0,0,0.06);padding-top:8px;">
+                        <span style="color:#777;">Metode Pembayaran</span>
+                        <strong>${IarhStore.escapeHtml(order.metode_pembayaran)}</strong>
+                    </div>
+                `;
+
+                // Items & Profit
+                let totalModal = 0;
+                document.getElementById('detItemsBody').innerHTML = order.items.map(it => {
+                    const imgSrc = it.foto.startsWith('data:') ? it.foto : `../${it.foto}`;
+                    const itemProfit = (it.harga - it.harga_modal) * it.jumlah;
+                    totalModal += it.harga_modal * it.jumlah;
+                    return `
+                        <tr>
+                            <td>
+                                <div style="display:flex;align-items:center;gap:12px;">
+                                    <img src="${IarhStore.escapeHtml(imgSrc)}" style="width:42px;height:42px;object-fit:cover;border-radius:4px;border:1px solid rgba(0,0,0,0.1);">
+                                    <div>
+                                        <strong>${IarhStore.escapeHtml(it.nama_produk)}</strong>
+                                        <div style="font-size:11px;color:#777;">${IarhStore.escapeHtml(it.nama_kategori)}</div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="ctr"><strong>${it.jumlah}</strong></td>
+                            <td class="num" style="color:#666;">${IarhStore.formatRupiah(it.harga_modal)}</td>
+                            <td class="num">${IarhStore.formatRupiah(it.harga)}</td>
+                            <td class="num"><strong>${IarhStore.formatRupiah(it.subtotal)}</strong></td>
+                            <td class="num"><strong>+${IarhStore.formatRupiah(itemProfit)}</strong></td>
+                        </tr>
+                    `;
+                }).join('');
+
+                const netProfit = order.total_harga - totalModal;
+                document.getElementById('detNetProfit').textContent = IarhStore.formatRupiah(netProfit);
+                document.getElementById('detProfitNote').textContent = `(Penjualan ${IarhStore.formatRupiah(order.total_harga)} − Modal ${IarhStore.formatRupiah(totalModal)})`;
+                document.getElementById('detSubtotal').textContent = IarhStore.formatRupiah(order.total_harga);
+                document.getElementById('detOngkir').textContent = IarhStore.formatRupiah(order.ongkir);
+                document.getElementById('detTotal').textContent = IarhStore.formatRupiah(order.total_pembayaran);
+            }
+
+            document.getElementById('statusUpdateForm').onsubmit = (e) => {
+                e.preventDefault();
+                const stOrd = document.getElementById('status_pesanan').value;
+                const stPay = document.getElementById('status_pembayaran').value;
+                IarhStore.updateOrderStatusByAdmin(orderId, stOrd, stPay);
+                IarhAdmin.showToast(`Status pesanan berhasil diperbarui menjadi: ${stOrd}`);
+                renderPage();
+            };
+
+            renderPage();
+        })();
+    </script>
+</body>
+</html>

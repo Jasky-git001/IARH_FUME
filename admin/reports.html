@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Laporan Penjualan – Admin IARH FUMÉ</title>
+    <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+    <div id="adminApp">
+        <div class="panel-card">
+            <div class="panel-card-head">
+                <div>
+                    <h3>Laporan Penjualan &amp; Laba Bisnis</h3>
+                    <p style="font-size:12px;color:#666;margin-top:4px;">Analisis pendapatan, modal (HPP), dan keuntungan bersih penjualan parfum IARH FUMÉ.</p>
+                </div>
+                <button type="button" id="exportExcelBtn" class="btn-adm">Export Excel (.xls)</button>
+            </div>
+        </div>
+
+        <div class="adm-filter-bar" style="flex-direction:column;align-items:stretch;">
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
+                <span style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#666;font-weight:600;">Periode Cepat:</span>
+                <div class="adm-period-tabs" id="periodTabs">
+                    <button type="button" class="adm-period-tab" data-period="day">Hari Ini</button>
+                    <button type="button" class="adm-period-tab" data-period="week">7 Hari Terakhir</button>
+                    <button type="button" class="adm-period-tab active" data-period="month">Bulan Ini</button>
+                    <button type="button" class="adm-period-tab" data-period="year">Tahun Ini</button>
+                    <button type="button" class="adm-period-tab" data-period="all">Semua Waktu</button>
+                </div>
+            </div>
+            <form id="customDateForm" style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding-top:12px;border-top:1px solid rgba(0,0,0,0.08);">
+                <span style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#666;font-weight:600;">Rentang Tanggal Custom:</span>
+                <input type="date" id="startDate" class="adm-input" style="width:160px;" required>
+                <span style="font-size:12px;color:#666;">s/d</span>
+                <input type="date" id="endDate" class="adm-input" style="width:160px;" required>
+                <button type="submit" class="btn-adm" style="padding:9px 16px;">Filter Tanggal</button>
+                <button type="button" id="resetCustomDate" class="btn-adm outline" style="padding:9px 14px;display:none;">Reset</button>
+            </form>
+        </div>
+
+        <div class="kpi-grid" id="reportKpis"></div>
+
+        <div id="bestSellerBannerHost"></div>
+
+        <div class="panel-card">
+            <div class="panel-card-head">
+                <h3>Rincian Item Penjualan</h3>
+                <span id="rowCountText" style="font-size:12px;color:#666;">Total Baris: 0</span>
+            </div>
+            <div class="table-scroll">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>No</th>
+                            <th>Invoice</th>
+                            <th>Tanggal</th>
+                            <th>Nama Pembeli</th>
+                            <th>Produk</th>
+                            <th class="ctr">Jumlah</th>
+                            <th class="num">Harga Jual</th>
+                            <th class="num">Modal</th>
+                            <th class="num">Total Penjualan</th>
+                            <th class="num">Laba</th>
+                            <th class="ctr">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="reportTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script src="../js/store.js"></script>
+    <script src="admin.js"></script>
+    <script>
+        (function () {
+            if (!IarhAdmin.renderAdminShell('Laporan Penjualan & Laba', 'reports')) return;
+
+            let currentPeriod = 'month';
+            let customStart = '';
+            let customEnd = '';
+            let latestReport = null;
+
+            function renderReport() {
+                const rep = IarhStore.getSalesReport(currentPeriod, customStart, customEnd);
+                latestReport = rep;
+
+                document.querySelectorAll('.adm-period-tab').forEach(btn => {
+                    btn.classList.toggle('active', !customStart && btn.getAttribute('data-period') === rep.period);
+                });
+                document.getElementById('resetCustomDate').style.display = (customStart && customEnd) ? 'inline-flex' : 'none';
+
+                document.getElementById('reportKpis').innerHTML = `
+                    <div class="kpi-card">
+                        <small>Periode</small>
+                        <strong style="font-size:14px;">${IarhStore.escapeHtml(rep.periodLabel)}</strong>
+                    </div>
+                    <div class="kpi-card">
+                        <small>Total Transaksi</small>
+                        <strong>${rep.totalTransaksi}</strong>
+                    </div>
+                    <div class="kpi-card">
+                        <small>Produk Terjual</small>
+                        <strong>${rep.totalProdukTerjual} <span style="font-size:12px;font-weight:400;color:#777;">pcs</span></strong>
+                    </div>
+                    <div class="kpi-card">
+                        <small>Total Pendapatan</small>
+                        <strong>${IarhStore.formatRupiah(rep.totalPendapatan)}</strong>
+                    </div>
+                    <div class="kpi-card">
+                        <small>Total Modal (HPP)</small>
+                        <strong>${IarhStore.formatRupiah(rep.totalModal)}</strong>
+                    </div>
+                    <div class="kpi-card highlight">
+                        <small>Total Laba Bersih</small>
+                        <strong>${IarhStore.formatRupiah(rep.totalLaba)}</strong>
+                    </div>
+                `;
+
+                const bsHost = document.getElementById('bestSellerBannerHost');
+                if (rep.bestSeller) {
+                    bsHost.innerHTML = `
+                        <div class="panel-card" style="background:#fff;border-color:#111;">
+                            <div class="panel-card-body" style="padding:18px 24px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+                                <div>
+                                    <span style="font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:#777;display:block;">Produk Terlaris Periode Ini</span>
+                                    <strong style="font-size:15px;">${IarhStore.escapeHtml(rep.bestSeller.nama_produk)}</strong>
+                                </div>
+                                <span class="adm-badge solid">Terjual ${rep.bestSeller.terjual} pcs</span>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    bsHost.innerHTML = '';
+                }
+
+                document.getElementById('rowCountText').textContent = `Total Baris: ${rep.reportRows.length}`;
+                const tbody = document.getElementById('reportTableBody');
+                if (rep.reportRows.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="11" class="ctr" style="padding:36px;color:#777;">Tidak ada data penjualan pada periode ini.</td></tr>`;
+                    return;
+                }
+
+                tbody.innerHTML = rep.reportRows.map((r, i) => `
+                    <tr>
+                        <td style="color:#777;">${i + 1}</td>
+                        <td style="font-family:monospace;font-weight:600;">${IarhStore.escapeHtml(r.invoice)}</td>
+                        <td style="color:#666;">${IarhStore.formatDateTimeID(r.tanggal)}</td>
+                        <td><strong>${IarhStore.escapeHtml(r.pembeli)}</strong></td>
+                        <td>${IarhStore.escapeHtml(r.nama_produk)}</td>
+                        <td class="ctr"><strong>${r.jumlah}</strong></td>
+                        <td class="num">${IarhStore.formatRupiah(r.harga)}</td>
+                        <td class="num" style="color:#666;">${IarhStore.formatRupiah(r.harga_modal)}</td>
+                        <td class="num"><strong>${IarhStore.formatRupiah(r.subtotal)}</strong></td>
+                        <td class="num"><strong>+${IarhStore.formatRupiah(r.laba_item)}</strong></td>
+                        <td class="ctr"><span class="adm-badge">${IarhStore.escapeHtml(r.status_pesanan)}</span></td>
+                    </tr>
+                `).join('');
+            }
+
+            document.querySelectorAll('.adm-period-tab').forEach(btn => {
+                btn.onclick = () => {
+                    currentPeriod = btn.getAttribute('data-period');
+                    customStart = '';
+                    customEnd = '';
+                    document.getElementById('startDate').value = '';
+                    document.getElementById('endDate').value = '';
+                    renderReport();
+                };
+            });
+
+            document.getElementById('customDateForm').onsubmit = (e) => {
+                e.preventDefault();
+                customStart = document.getElementById('startDate').value;
+                customEnd = document.getElementById('endDate').value;
+                currentPeriod = 'custom';
+                renderReport();
+            };
+
+            document.getElementById('resetCustomDate').onclick = () => {
+                customStart = '';
+                customEnd = '';
+                currentPeriod = 'month';
+                document.getElementById('startDate').value = '';
+                document.getElementById('endDate').value = '';
+                renderReport();
+            };
+
+            document.getElementById('exportExcelBtn').onclick = () => {
+                if (latestReport) IarhAdmin.exportReportToExcel(latestReport);
+            };
+
+            renderReport();
+        })();
+    </script>
+</body>
+</html>

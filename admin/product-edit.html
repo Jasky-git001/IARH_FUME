@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Edit Produk – Admin IARH FUMÉ</title>
+    <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+    <div id="adminApp">
+        <div class="panel-card" style="max-width:780px;margin:0 auto;">
+            <div class="panel-card-head">
+                <div>
+                    <h3>Edit Data Parfum</h3>
+                    <p style="font-size:12px;color:#666;margin-top:4px;">Perbarui harga modal, harga jual, stok, deskripsi, atau foto produk.</p>
+                </div>
+                <a href="products.html" class="btn-adm outline">← Kembali</a>
+            </div>
+            <div class="panel-card-body">
+                <div id="editProdErr" class="adm-flash error" style="display:none;flex-direction:column;align-items:flex-start;"></div>
+
+                <form id="editProductForm">
+                    <div class="adm-form-group">
+                        <label for="nama_produk">Nama Parfum *</label>
+                        <input type="text" id="nama_produk" class="adm-input" required>
+                    </div>
+
+                    <div class="adm-grid-2">
+                        <div class="adm-form-group">
+                            <label for="category_id">Kategori Aroma *</label>
+                            <select id="category_id" class="adm-select" required></select>
+                        </div>
+                        <div class="adm-form-group">
+                            <label>Rating Pembeli (Otomatis)</label>
+                            <div id="ratingReadonly" class="adm-input" style="background:#fafafa;color:#555;">★ 0.0</div>
+                        </div>
+                    </div>
+
+                    <div class="adm-form-group">
+                        <label for="tag">Tag Karakter Aroma</label>
+                        <input type="text" id="tag" class="adm-input">
+                    </div>
+
+                    <div class="adm-grid-3">
+                        <div class="adm-form-group">
+                            <label for="harga_modal">Harga Modal (Rp) *</label>
+                            <input type="number" id="harga_modal" class="adm-input" required min="1">
+                        </div>
+                        <div class="adm-form-group">
+                            <label for="harga_jual">Harga Jual (Rp) *</label>
+                            <input type="number" id="harga_jual" class="adm-input" required min="1">
+                        </div>
+                        <div class="adm-form-group">
+                            <label for="stok">Jumlah Stok (pcs) *</label>
+                            <input type="number" id="stok" class="adm-input" required min="0">
+                        </div>
+                    </div>
+
+                    <div class="adm-form-group">
+                        <label for="deskripsi">Deskripsi Parfum</label>
+                        <textarea id="deskripsi" class="adm-textarea" rows="3"></textarea>
+                    </div>
+
+                    <div class="adm-grid-3">
+                        <div class="adm-form-group">
+                            <label for="note_top">Top Notes</label>
+                            <input type="text" id="note_top" class="adm-input">
+                        </div>
+                        <div class="adm-form-group">
+                            <label for="note_heart">Heart Notes</label>
+                            <input type="text" id="note_heart" class="adm-input">
+                        </div>
+                        <div class="adm-form-group">
+                            <label for="note_base">Base Notes</label>
+                            <input type="text" id="note_base" class="adm-input">
+                        </div>
+                    </div>
+
+                    <div style="display:flex;align-items:center;gap:16px;padding:16px;background:#fafafa;border:1px solid rgba(0,0,0,0.08);border-radius:4px;margin-bottom:20px;">
+                        <img id="currentImg" src="../img/p1 polos.png" alt="Foto Produk" style="width:68px;height:68px;object-fit:cover;border-radius:4px;border:1px solid rgba(0,0,0,0.12);">
+                        <div style="flex:1;">
+                            <label for="fotoFile" style="display:block;font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#444;margin-bottom:6px;font-weight:600;">Ganti Foto Baru (Opsional)</label>
+                            <input type="file" id="fotoFile" accept="image/*" class="adm-input" style="padding:7px;">
+                        </div>
+                    </div>
+
+                    <div style="display:flex;justify-content:flex-end;gap:10px;">
+                        <a href="products.html" class="btn-adm outline">Batal</a>
+                        <button type="submit" class="btn-adm">Simpan Perubahan</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="../js/store.js"></script>
+    <script src="admin.js"></script>
+    <script>
+        (function () {
+            if (!IarhAdmin.renderAdminShell('Edit Data Parfum', 'products')) return;
+
+            const params = new URLSearchParams(window.location.search);
+            const id = Number(params.get('id') || 0);
+            const prod = IarhStore.getProductById(id);
+
+            if (!prod) {
+                IarhStore.setFlash('error', 'Produk tidak ditemukan.');
+                window.location.href = 'products.html';
+                return;
+            }
+
+            const catSelect = document.getElementById('category_id');
+            IarhStore.getCategories().forEach(c => {
+                const opt = document.createElement('option');
+                opt.value = c.id;
+                opt.textContent = c.nama_kategori;
+                catSelect.appendChild(opt);
+            });
+
+            document.getElementById('nama_produk').value = prod.nama_produk;
+            catSelect.value = prod.category_id;
+            document.getElementById('tag').value = prod.tag || '';
+            document.getElementById('harga_modal').value = prod.harga_modal;
+            document.getElementById('harga_jual').value = prod.harga_jual;
+            document.getElementById('stok').value = prod.stok;
+            document.getElementById('deskripsi').value = prod.deskripsi || '';
+            document.getElementById('note_top').value = prod.notes?.top || '';
+            document.getElementById('note_heart').value = prod.notes?.heart || '';
+            document.getElementById('note_base').value = prod.notes?.base || '';
+            document.getElementById('ratingReadonly').textContent = prod.rating > 0 ? `★ ${Number(prod.rating).toFixed(1)} / 5.0 (Dari ulasan pembeli)` : 'Belum ada ulasan';
+
+            const currentImg = document.getElementById('currentImg');
+            currentImg.src = prod.foto.startsWith('data:') ? prod.foto : `../${prod.foto}`;
+
+            let uploadedDataUrl = '';
+            document.getElementById('fotoFile').onchange = (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                if (file.size > 1.5 * 1024 * 1024) {
+                    IarhAdmin.showToast('Ukuran gambar maksimal 1.5 MB.', true);
+                    e.target.value = '';
+                    return;
+                }
+                const reader = new FileReader();
+                reader.onload = () => {
+                    uploadedDataUrl = reader.result;
+                    currentImg.src = uploadedDataUrl;
+                };
+                reader.readAsDataURL(file);
+            };
+
+            document.getElementById('editProductForm').onsubmit = (e) => {
+                e.preventDefault();
+                const res = IarhStore.updateProduct(prod.id, {
+                    nama_produk: document.getElementById('nama_produk').value,
+                    category_id: document.getElementById('category_id').value,
+                    tag: document.getElementById('tag').value,
+                    harga_modal: document.getElementById('harga_modal').value,
+                    harga_jual: document.getElementById('harga_jual').value,
+                    stok: document.getElementById('stok').value,
+                    deskripsi: document.getElementById('deskripsi').value,
+                    note_top: document.getElementById('note_top').value,
+                    note_heart: document.getElementById('note_heart').value,
+                    note_base: document.getElementById('note_base').value,
+                    foto: uploadedDataUrl || undefined,
+                    foto_hover: uploadedDataUrl || undefined
+                });
+
+                if (!res.ok) {
+                    const errBox = document.getElementById('editProdErr');
+                    errBox.innerHTML = res.errors.map(er => `<div>• ${IarhStore.escapeHtml(er)}</div>`).join('');
+                    errBox.style.display = 'flex';
+                    return;
+                }
+
+                IarhStore.setFlash('success', `Perubahan produk "${res.product.nama_produk}" berhasil disimpan!`);
+                window.location.href = 'products.html';
+            };
+        })();
+    </script>
+</body>
+</html>

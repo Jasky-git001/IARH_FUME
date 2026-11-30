@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pembayaran Berhasil – IARH FUMÉ</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="features.css">
+</head>
+<body>
+
+<header class="navbar">
+    <div class="menu-toggle" id="mobile-menu" onclick="toggleMenu()">
+        <span class="bar"></span>
+        <span class="bar"></span>
+        <span class="bar"></span>
+    </div>
+    <div class="logo">IARH FUMÉ</div>
+    <nav class="nav-links" id="nav-links">
+        <a href="index.html">Home</a>
+        <a href="products.html">Catalog</a>
+        <a href="orders.html">Orders</a>
+    </nav>
+    <a href="cart.html" class="cart-btn">
+        <img src="img/cart.png" alt="Cart" class="cart-icon">
+        <span id="cartBadge" class="cart-badge">0</span>
+    </a>
+</header>
+
+<section class="page-shell">
+    <div class="page-container">
+        <div class="auth-card" style="max-width:560px;text-align:center;">
+            <div style="width:62px;height:62px;border-radius:50%;background:#111;color:#fff;font-size:26px;display:flex;align-items:center;justify-content:center;margin:0 auto 18px;">✓</div>
+            <span class="status-badge paid" style="margin-bottom:12px;">TRANSAKSI TERKONFIRMASI</span>
+            <h1 id="sucHeading" style="margin-top:8px;">Pesanan Berhasil Dibuat</h1>
+            <p class="auth-sub">Terima kasih telah berbelanja di IARH FUMÉ. Pesanan Anda kini sedang diproses oleh tim kami.</p>
+
+            <div style="background:#fafafa;border:1px solid rgba(0,0,0,0.1);border-radius:4px;padding:18px 20px;text-align:left;font-size:13px;line-height:2;margin-bottom:24px;">
+                <div style="display:flex;justify-content:space-between;border-bottom:1px solid rgba(0,0,0,0.06);">
+                    <span style="color:#777;">Nomor Invoice</span>
+                    <strong id="sucInv">-</strong>
+                </div>
+                <div style="display:flex;justify-content:space-between;border-bottom:1px solid rgba(0,0,0,0.06);">
+                    <span style="color:#777;">Waktu Transaksi</span>
+                    <span id="sucTime">-</span>
+                </div>
+                <div style="display:flex;justify-content:space-between;border-bottom:1px solid rgba(0,0,0,0.06);">
+                    <span style="color:#777;">Metode Pembayaran</span>
+                    <span id="sucMethod">-</span>
+                </div>
+                <div style="display:flex;justify-content:space-between;border-bottom:1px solid rgba(0,0,0,0.06);">
+                    <span style="color:#777;">Status Pesanan</span>
+                    <span class="status-badge" id="sucStatus">-</span>
+                </div>
+                <div style="display:flex;justify-content:space-between;padding-top:6px;font-size:15px;">
+                    <strong>Total Pembayaran</strong>
+                    <strong id="sucTotal">Rp 0</strong>
+                </div>
+            </div>
+
+            <a id="sucInvoiceBtn" href="#" target="_blank" class="btn-full" style="margin-bottom:12px;">Lihat &amp; Download Invoice (PDF)</a>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                <a href="orders.html" class="btn-outline">Riwayat Pesanan</a>
+                <a href="products.html" class="btn-outline">Belanja Lagi</a>
+            </div>
+        </div>
+    </div>
+</section>
+
+<footer class="footer-saff" id="contact">
+    <div class="footer-line"></div>
+    <div class="footer-bottom">© 2026 IARH FUMÉ</div>
+</footer>
+
+<script src="js/store.js"></script>
+<script src="js/storefront.js"></script>
+<script>
+(function () {
+    const user = IarhStore.getCurrentUser();
+    if (!user) {
+        window.location.href = 'login.html';
+        return;
+    }
+    const params = new URLSearchParams(window.location.search);
+    const order = IarhStore.getOrderById(Number(params.get('order_id') || 0));
+    if (!order || order.user_id !== user.id) {
+        window.location.href = 'orders.html';
+        return;
+    }
+
+    document.getElementById('sucHeading').textContent = order.status_pembayaran === 'Pembayaran Berhasil' ? 'Pembayaran Berhasil' : 'Pesanan Diterima';
+    document.getElementById('sucInv').textContent = order.invoice;
+    document.getElementById('sucTime').textContent = IarhStore.formatDateTimeID(order.paid_at || order.tanggal);
+    document.getElementById('sucMethod').textContent = order.metode_pembayaran;
+    document.getElementById('sucStatus').textContent = order.status_pesanan;
+    document.getElementById('sucTotal').textContent = IarhStore.formatRupiah(order.total_pembayaran);
+    document.getElementById('sucInvoiceBtn').href = `invoice.html?order_id=${order.id}`;
+})();
+</script>
+</body>
+</html>

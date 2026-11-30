@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Riwayat Pesanan – IARH FUMÉ</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="features.css">
+</head>
+<body>
+
+<header class="navbar">
+    <div class="menu-toggle" id="mobile-menu" onclick="toggleMenu()">
+        <span class="bar"></span>
+        <span class="bar"></span>
+        <span class="bar"></span>
+    </div>
+    <div class="logo">IARH FUMÉ</div>
+    <nav class="nav-links" id="nav-links">
+        <a href="index.html">Home</a>
+        <a href="products.html">Catalog</a>
+        <a href="index.html#contact">Contact</a>
+    </nav>
+    <a href="cart.html" class="cart-btn">
+        <img src="img/cart.png" alt="Cart" class="cart-icon">
+        <span id="cartBadge" class="cart-badge">0</span>
+    </a>
+</header>
+
+<section class="page-shell">
+    <div class="page-container">
+        <div class="page-header-block">
+            <div>
+                <small>Order Tracking</small>
+                <h1>Riwayat Pesanan Saya</h1>
+                <p>Pantau status pengiriman, konfirmasi pesanan diterima, ajukan pengembalian, atau berikan rating &amp; komentar.</p>
+            </div>
+            <a href="products.html" class="btn-outline">Belanja Lagi</a>
+        </div>
+
+        <div id="ordersListHost"></div>
+    </div>
+</section>
+
+<footer class="footer-saff" id="contact">
+    <div class="footer-line"></div>
+    <div class="footer-bottom">© 2026 IARH FUMÉ</div>
+</footer>
+
+<script src="js/store.js"></script>
+<script src="js/storefront.js"></script>
+<script>
+(function () {
+    const user = IarhStore.getCurrentUser();
+    if (!user) {
+        IarhStore.setFlash('warning', 'Silakan masuk ke akun pembeli untuk melihat riwayat pesanan.');
+        window.location.href = 'login.html?redirect=orders.html';
+        return;
+    }
+
+    const host = document.getElementById('ordersListHost');
+
+    function renderOrders() {
+        const orders = IarhStore.getUserOrders(user.id);
+        if (orders.length === 0) {
+            host.innerHTML = `
+                <div class="iarh-box" style="text-align:center;padding:56px 24px;max-width:520px;margin:0 auto;">
+                    <h2 style="font-size:18px;letter-spacing:2px;text-transform:uppercase;margin-bottom:8px;">Belum Ada Riwayat Pesanan</h2>
+                    <p style="font-size:13px;color:#666;margin-bottom:22px;">Anda belum melakukan transaksi pembelian parfum.</p>
+                    <a href="products.html" class="btn-solid-sm">Mulai Belanja Sekarang</a>
+                </div>
+            `;
+            return;
+        }
+
+        host.innerHTML = orders.map(ord => {
+            const isPaid = ord.status_pembayaran === 'Pembayaran Berhasil';
+            const payBadge = isPaid
+                ? `<span class="status-badge paid">Lunas</span>`
+                : `<span class="status-badge">Menunggu Pembayaran</span>`;
+
+            let orderBadgeClass = 'status-badge';
+            if (ord.status_pesanan === 'Selesai') orderBadgeClass += ' done';
+            else if (ord.status_pesanan.includes('Pengembalian') || ord.status_pesanan === 'Dibatalkan') orderBadgeClass += ' danger';
+            else if (ord.status_pesanan === 'Dikirim') orderBadgeClass += ' info';
+
+            const itemsHtml = ord.items.map(it => {
+                const detailUrl = IarhStore.getProductDetailUrl({ id: it.product_id, page_url: it.page_url });
+                const elig = IarhStore.getUserReviewEligibility(user.id, it.product_id);
+                let actionNote = '';
+                if (ord.status_pesanan === 'Selesai') {
+                    actionNote = `<a href="${IarhStore.escapeHtml(detailUrl)}#ulasan" class="btn-outline" style="padding:6px 12px;font-size:11px;">${elig.myReview ? 'Edit Ulasan ★' : 'Beri Rating & Komentar ★'}</a>`;
+                } else if (ord.status_pesanan === 'Dikirim') {
+                    actionNote = `<span style="font-size:11px;color:#555;">Konfirmasi selesai di bawah untuk beri rating</span>`;
+                } else if (['Diproses', 'Dikemas'].includes(ord.status_pesanan)) {
+                    actionNote = `<span style="font-size:11px;color:#888;font-style:italic;">Menunggu pengiriman Admin</span>`;
+                }
+
+                return `
+                    <div class="order-item-row">
+                        <a href="${IarhStore.escapeHtml(detailUrl)}"><img src="${IarhStore.escapeHtml(it.foto)}" alt="${IarhStore.escapeHtml(it.nama_produk)}"></a>
+                        <div style="flex:1;min-width:0;">
+                            <a href="${IarhStore.escapeHtml(detailUrl)}" style="font-size:14px;font-weight:600;color:#111;text-decoration:none;">${IarhStore.escapeHtml(it.nama_produk)}</a>
+                            <div style="font-size:12px;color:#777;margin-top:2px;">${it.jumlah} pcs × ${IarhStore.formatRupiah(it.harga)}</div>
+                        </div>
+                        <div style="text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:6px;">
+                            <strong style="font-size:13px;">${IarhStore.formatRupiah(it.subtotal)}</strong>
+                            ${actionNote}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            const shippedBanner = ord.status_pesanan === 'Dikirim' ? `
+                <div class="order-delivery-banner">
+                    <div style="flex:1;min-width:240px;">
+                        <strong style="font-size:13px;display:block;margin-bottom:4px;">Admin Telah Mengirimkan Pesanan Anda</strong>
+                        <span style="font-size:12px;color:#555;line-height:1.5;display:block;">
+                            Pilih <strong>Pesanan Selesai</strong> jika parfum diterima dengan baik (membuka fitur Rating &amp; Komentar), atau <strong>Ajukan Pengembalian</strong> jika ada kendala.
+                        </span>
+                    </div>
+                    <div style="display:flex;flex-wrap:wrap;gap:10px;">
+                        <button type="button" class="btn-outline" data-return="${ord.id}" data-inv="${IarhStore.escapeHtml(ord.invoice)}" style="border-color:#b91c1c;color:#b91c1c;">Ajukan Pengembalian</button>
+                        <button type="button" class="btn-solid-sm" data-complete="${ord.id}" data-inv="${IarhStore.escapeHtml(ord.invoice)}">Pesanan Selesai</button>
+                    </div>
+                </div>
+            ` : '';
+
+            const returnNote = (ord.alasan_pengembalian && ord.status_pesanan.includes('Pengembalian')) ? `
+                <div style="margin:0 24px 20px;padding:14px 16px;background:#fef2f2;border:1px solid #fecaca;border-radius:4px;font-size:12px;color:#991b1b;">
+                    <strong>Status Pengembalian (${IarhStore.escapeHtml(ord.status_pesanan)}):</strong><br>
+                    Alasan Anda: "${IarhStore.escapeHtml(ord.alasan_pengembalian)}"
+                </div>
+            ` : '';
+
+            const footBtn = (!isPaid && !ord.metode_pembayaran.toUpperCase().includes('COD') && ord.status_pesanan !== 'Dibatalkan')
+                ? `<a href="payment.html?order_id=${ord.id}" class="btn-solid-sm">Bayar Sekarang (Sandbox)</a>`
+                : `<a href="invoice.html?order_id=${ord.id}" target="_blank" class="btn-outline">Download Invoice</a>`;
+
+            return `
+                <div class="order-card">
+                    <div class="order-card-head">
+                        <div>
+                            <strong style="font-family:monospace;font-size:14px;">${IarhStore.escapeHtml(ord.invoice)}</strong>
+                            <span style="font-size:12px;color:#777;margin-left:8px;">· ${IarhStore.formatDateTimeID(ord.tanggal)}</span>
+                            <div style="font-size:12px;color:#666;margin-top:4px;">Metode: ${IarhStore.escapeHtml(ord.metode_pembayaran)}</div>
+                        </div>
+                        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                            ${payBadge}
+                            <span class="${orderBadgeClass}">${IarhStore.escapeHtml(ord.status_pesanan)}</span>
+                        </div>
+                    </div>
+                    <div class="order-card-body">${itemsHtml}</div>
+                    ${shippedBanner}
+                    ${returnNote}
+                    <div class="order-card-foot">
+                        <div>
+                            <span style="font-size:11px;color:#777;display:block;">Total Tagihan (Termasuk Ongkir ${IarhStore.formatRupiah(ord.ongkir)})</span>
+                            <strong style="font-size:16px;">${IarhStore.formatRupiah(ord.total_pembayaran)}</strong>
+                        </div>
+                        <div>${footBtn}</div>
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        host.querySelectorAll('[data-complete]').forEach(btn => {
+            btn.onclick = async () => {
+                const id = Number(btn.getAttribute('data-complete'));
+                const inv = btn.getAttribute('data-inv');
+                const ok = await IarhUI.openConfirmModal({
+                    title: 'Konfirmasi Pesanan Diterima?',
+                    message: `Pastikan parfum pada pesanan ${inv} telah diterima dengan baik. Setelah selesai, Anda dapat memberikan Rating & Komentar.`,
+                    confirmText: 'Ya, Pesanan Selesai'
+                });
+                if (!ok) return;
+                const res = IarhStore.completeOrderByUser(id, user.id);
+                if (!res.ok) return IarhUI.showToast(res.error, true);
+                IarhUI.showToast(`Pesanan ${inv} selesai! Sekarang Anda bisa memberi ulasan.`);
+                renderOrders();
+            };
+        });
+
+        host.querySelectorAll('[data-return]').forEach(btn => {
+            btn.onclick = async () => {
+                const id = Number(btn.getAttribute('data-return'));
+                const inv = btn.getAttribute('data-inv');
+                const reason = await IarhUI.openConfirmModal({
+                    title: 'Ajukan Pengembalian',
+                    message: `Tuliskan kendala atau alasan pengembalian untuk pesanan ${inv}:`,
+                    confirmText: 'Kirim Pengajuan',
+                    withInput: true,
+                    inputPlaceholder: 'Contoh: Botol parfum pecah saat pengiriman atau varian tidak sesuai...'
+                });
+                if (!reason) return;
+                const res = IarhStore.requestReturnByUser(id, user.id, reason);
+                if (!res.ok) return IarhUI.showToast(res.error, true);
+                IarhUI.showToast(`Pengajuan pengembalian untuk ${inv} telah dikirim ke Admin.`);
+                renderOrders();
+            };
+        });
+    }
+
+    renderOrders();
+})();
+</script>
+</body>
+</html>

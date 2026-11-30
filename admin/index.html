@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard – IARH FUMÉ</title>
+    <link rel="stylesheet" href="admin.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <div id="adminApp">
+        <div class="admin-hero">
+            <div>
+                <small>Panel Administrasi Utama</small>
+                <h1 id="admGreeting">Halo, Administrator</h1>
+                <p>Pantau performa penjualan parfum IARH FUMÉ, kelola stok varian, dan verifikasi transaksi pesanan pelanggan secara real-time.</p>
+            </div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                <a href="product-add.html" class="btn-adm light">+ Tambah Produk</a>
+                <a href="reports.html" class="btn-adm outline" style="border-color:rgba(255,255,255,0.4);color:#fff;">Laporan Penjualan</a>
+            </div>
+        </div>
+
+        <div class="kpi-grid" id="kpiGrid"></div>
+
+        <div class="dash-split">
+            <div class="panel-card" style="margin-bottom:0;">
+                <div class="panel-card-head">
+                    <h3>Tren Penjualan 7 Hari Terakhir</h3>
+                    <span class="adm-badge">Realtime Data</span>
+                </div>
+                <div class="panel-card-body">
+                    <div style="height:260px;">
+                        <canvas id="salesChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel-card" style="margin-bottom:0;">
+                <div class="panel-card-head">
+                    <h3>Produk Terlaris</h3>
+                    <a href="products.html" style="font-size:12px;color:#111;">Semua Produk →</a>
+                </div>
+                <div class="panel-card-body" id="bestSellersList"></div>
+            </div>
+        </div>
+
+        <div class="panel-card">
+            <div class="panel-card-head">
+                <h3>Pesanan Terbaru</h3>
+                <a href="orders.html" style="font-size:12px;color:#111;">Lihat Semua Pesanan →</a>
+            </div>
+            <div class="table-scroll">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>Invoice</th>
+                            <th>Nama Pembeli</th>
+                            <th>Tanggal</th>
+                            <th class="num">Total Bayar</th>
+                            <th>Pembayaran</th>
+                            <th>Status Pesanan</th>
+                            <th class="ctr">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="recentOrdersBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script src="../js/store.js"></script>
+    <script src="admin.js"></script>
+    <script>
+        (function () {
+            const admin = IarhAdmin.renderAdminShell('Dashboard Ringkasan Bisnis', 'dashboard');
+            if (!admin) return;
+
+            document.getElementById('admGreeting').textContent = `Halo, ${admin.nama}`;
+            const stats = IarhStore.getDashboardStats();
+
+            document.getElementById('kpiGrid').innerHTML = `
+                <div class="kpi-card">
+                    <small>Total Penjualan</small>
+                    <strong>${IarhStore.formatRupiah(stats.totalPenjualan)}</strong>
+                    <span class="sub">Omset pesanan lunas</span>
+                </div>
+                <div class="kpi-card">
+                    <small>Total Modal</small>
+                    <strong>${IarhStore.formatRupiah(stats.totalModal)}</strong>
+                    <span class="sub">HPP barang terjual</span>
+                </div>
+                <div class="kpi-card highlight">
+                    <small>Laba Bersih</small>
+                    <strong>${IarhStore.formatRupiah(stats.totalLaba)}</strong>
+                    <span class="sub">Penjualan − Modal</span>
+                </div>
+                <div class="kpi-card">
+                    <small>Pesanan</small>
+                    <strong>${stats.totalPesanan}</strong>
+                    <span class="sub">Total transaksi masuk</span>
+                </div>
+                <div class="kpi-card">
+                    <small>Produk</small>
+                    <strong>${stats.totalProduk}</strong>
+                    <span class="sub">Varian parfum</span>
+                </div>
+                <div class="kpi-card">
+                    <small>Pengguna</small>
+                    <strong>${stats.totalUser}</strong>
+                    <span class="sub">Pembeli terdaftar</span>
+                </div>
+            `;
+
+            const bsHost = document.getElementById('bestSellersList');
+            if (stats.bestSellers.length === 0) {
+                bsHost.innerHTML = `<p style="font-size:12px;color:#777;text-align:center;padding:30px 0;">Belum ada riwayat penjualan produk.</p>`;
+            } else {
+                bsHost.innerHTML = stats.bestSellers.map(bs => {
+                    const imgSrc = bs.foto.startsWith('data:') ? bs.foto : `../${bs.foto}`;
+                    return `
+                        <div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid rgba(0,0,0,0.06);">
+                            <img src="${IarhStore.escapeHtml(imgSrc)}" alt="${IarhStore.escapeHtml(bs.nama_produk)}" style="width:44px;height:44px;object-fit:cover;border-radius:4px;border:1px solid rgba(0,0,0,0.1);">
+                            <div style="flex:1;min-width:0;">
+                                <strong style="font-size:13px;display:block;">${IarhStore.escapeHtml(bs.nama_produk)}</strong>
+                                <span style="font-size:11px;color:#777;">${IarhStore.formatRupiah(bs.harga_jual)} · Stok: ${bs.stok}</span>
+                            </div>
+                            <span class="adm-badge">${bs.total_terjual} terjual</span>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            const roBody = document.getElementById('recentOrdersBody');
+            if (stats.recentOrders.length === 0) {
+                roBody.innerHTML = `<tr><td colspan="7" class="ctr" style="padding:28px;color:#777;">Belum ada pesanan yang tercatat.</td></tr>`;
+            } else {
+                roBody.innerHTML = stats.recentOrders.map(ro => `
+                    <tr>
+                        <td style="font-family:monospace;font-weight:600;">${IarhStore.escapeHtml(ro.invoice)}</td>
+                        <td><strong>${IarhStore.escapeHtml(ro.user_nama)}</strong></td>
+                        <td style="color:#666;">${IarhStore.formatDateTimeID(ro.tanggal)}</td>
+                        <td class="num"><strong>${IarhStore.formatRupiah(ro.total_pembayaran)}</strong></td>
+                        <td><span class="adm-badge ${ro.status_pembayaran === 'Pembayaran Berhasil' ? 'solid' : ''}">${IarhStore.escapeHtml(ro.status_pembayaran)}</span></td>
+                        <td><span class="adm-badge">${IarhStore.escapeHtml(ro.status_pesanan)}</span></td>
+                        <td class="ctr"><a href="order-detail.html?id=${ro.id}" class="btn-adm outline" style="padding:5px 12px;">Detail</a></td>
+                    </tr>
+                `).join('');
+            }
+
+            const ctx = document.getElementById('salesChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: stats.chartLabels,
+                    datasets: [{
+                        label: 'Penjualan (Rp)',
+                        data: stats.chartData,
+                        borderColor: '#111111',
+                        backgroundColor: 'rgba(17, 17, 17, 0.08)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.3,
+                        pointBackgroundColor: '#111111',
+                        pointRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                callback: v => 'Rp ' + Math.round(v / 1000) + 'k',
+                                font: { size: 10 }
+                            },
+                            grid: { color: '#f0f0f0' }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: { font: { size: 10 } }
+                        }
+                    }
+                }
+            });
+        })();
+    </script>
+</body>
+</html>

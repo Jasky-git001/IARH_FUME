@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Detail Parfum – IARH FUMÉ</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="parfume.css">
+    <link rel="stylesheet" href="features.css">
+</head>
+<body>
+
+<header class="navbar">
+    <div class="menu-toggle" id="mobile-menu" onclick="toggleMenu()">
+        <span class="bar"></span>
+        <span class="bar"></span>
+        <span class="bar"></span>
+    </div>
+    <div class="logo">IARH FUMÉ</div>
+    <nav class="nav-links" id="nav-links">
+        <a href="index.html">Home</a>
+        <a href="products.html">Catalog</a>
+        <a href="index.html#contact">Contact</a>
+    </nav>
+    <a href="cart.html" class="cart-btn">
+        <img src="img/cart.png" alt="Cart" class="cart-icon">
+        <span id="cartBadge" class="cart-badge">0</span>
+    </a>
+</header>
+
+<section class="product-detail" data-dynamic-page="1">
+    <div class="product-grid">
+        <div class="product-image-slider">
+            <button class="nav-arrow left" type="button" id="prevImgBtn">&#10094;</button>
+            <img id="sliderImage" src="img/p1 polos.png" alt="Parfum">
+            <button class="nav-arrow right" type="button" id="nextImgBtn">&#10095;</button>
+        </div>
+
+        <div class="product-info">
+            <h1 id="prodTitle">PARFUM</h1>
+            <div class="detail-meta-strip" id="prodMetaStrip"></div>
+            <span class="product-tag" id="prodTag"></span>
+            <p class="product-desc" id="prodDesc"></p>
+            <div class="product-notes" id="prodNotes"></div>
+            <span class="product-price" id="prodPrice"></span>
+            <div class="detail-purchase-box" id="prodPurchaseBox"></div>
+        </div>
+    </div>
+
+    <div id="iarhReviewsHost"></div>
+</section>
+
+<footer class="footer-saff" id="contact">
+    <div class="footer-line"></div>
+    <div class="footer-bottom">© 2026 IARH FUMÉ</div>
+</footer>
+
+<script src="js/store.js"></script>
+<script src="js/storefront.js"></script>
+<script>
+(function () {
+    const params = new URLSearchParams(window.location.search);
+    const id = Number(params.get('id') || 0);
+    const prod = IarhStore.getProductById(id);
+
+    if (!prod) {
+        window.location.href = 'products.html';
+        return;
+    }
+
+    document.title = `${prod.nama_produk} – IARH FUMÉ`;
+    document.getElementById('prodTitle').textContent = prod.nama_produk.toUpperCase();
+    document.getElementById('prodTag').textContent = `${prod.nama_kategori} · ${prod.tag}`;
+    document.getElementById('prodDesc').textContent = prod.deskripsi;
+    document.getElementById('prodNotes').innerHTML = `
+        <p><strong>Top</strong> — ${IarhStore.escapeHtml(prod.notes?.top || '-')}</p>
+        <p><strong>Heart</strong> — ${IarhStore.escapeHtml(prod.notes?.heart || '-')}</p>
+        <p><strong>Base</strong> — ${IarhStore.escapeHtml(prod.notes?.base || '-')}</p>
+    `;
+    document.getElementById('prodPrice').textContent = IarhStore.formatRupiah(prod.harga_jual);
+
+    const reviews = IarhStore.getProductReviews(prod.id);
+    const sold = IarhStore.getProductSoldCount(prod.id);
+    document.getElementById('prodMetaStrip').innerHTML = `
+        <a href="#ulasan" class="detail-rating-pill">
+            <span>★ ${reviews.length > 0 ? Number(prod.rating).toFixed(1) : '0.0'}</span>
+            <span style="color:#777;font-weight:400;">(${reviews.length} ulasan)</span>
+        </a>
+        <span>${sold} terjual</span>
+        <span class="detail-stock-pill ${prod.stok > 0 ? '' : 'out'}">${prod.stok > 0 ? 'Stok: ' + prod.stok : 'Stok Habis'}</span>
+    `;
+
+    // Slider + Zoom
+    const images = [prod.foto, prod.foto_hover || prod.foto].filter((v, i, a) => v && a.indexOf(v) === i);
+    let idx = 0;
+    const sliderImage = document.getElementById('sliderImage');
+    const sliderBox = document.querySelector('.product-image-slider');
+    sliderImage.src = images[0];
+    sliderImage.alt = prod.nama_produk;
+
+    document.getElementById('nextImgBtn').onclick = () => {
+        idx = (idx + 1) % images.length;
+        sliderImage.classList.remove('slide-left', 'slide-right');
+        void sliderImage.offsetWidth;
+        sliderImage.src = images[idx];
+        sliderImage.classList.add('slide-left');
+    };
+    document.getElementById('prevImgBtn').onclick = () => {
+        idx = (idx - 1 + images.length) % images.length;
+        sliderImage.classList.remove('slide-left', 'slide-right');
+        void sliderImage.offsetWidth;
+        sliderImage.src = images[idx];
+        sliderImage.classList.add('slide-right');
+    };
+    sliderBox.addEventListener('mousemove', (e) => {
+        const rect = sliderBox.getBoundingClientRect();
+        const x = ((e.clientX - rect.left) / rect.width) * 100;
+        const y = ((e.clientY - rect.top) / rect.height) * 100;
+        sliderImage.style.transformOrigin = `${x}% ${y}%`;
+        sliderImage.style.transform = 'scale(1.8)';
+    });
+    sliderBox.addEventListener('mouseleave', () => {
+        sliderImage.style.transformOrigin = 'center';
+        sliderImage.style.transform = 'scale(1)';
+    });
+
+    // Purchase Actions
+    const purchaseBox = document.getElementById('prodPurchaseBox');
+    if (IarhStore.isAdminLoggedIn()) {
+        purchaseBox.innerHTML = `
+            <div class="detail-admin-note">
+                <strong>Mode Pratinjau Administrator</strong><br>
+                Akun Admin tidak dapat melakukan pembelian atau checkout.
+                <div>
+                    <a href="admin/product-edit.html?id=${prod.id}">Edit Produk Ini</a>
+                    <a href="admin/products.html" style="background:transparent;color:#111;border:1px solid #111;">Kelola Produk</a>
+                </div>
+            </div>
+        `;
+    } else if (prod.stok > 0) {
+        purchaseBox.innerHTML = `
+            <div class="detail-qty-row">
+                <span class="detail-qty-label">Jumlah</span>
+                <div class="detail-qty-ctrl">
+                    <button type="button" id="dynQtyMinus">−</button>
+                    <span id="dynQtyVal">1</span>
+                    <button type="button" id="dynQtyPlus">+</button>
+                </div>
+            </div>
+            <div class="detail-action-row">
+                <button type="button" class="product-btn" id="dynAddCartBtn">Add to Cart</button>
+                <button type="button" class="product-btn-solid" id="dynBuyNowBtn">Buy Now</button>
+            </div>
+        `;
+        let qty = 1;
+        const valEl = document.getElementById('dynQtyVal');
+        document.getElementById('dynQtyMinus').onclick = () => { if (qty > 1) { qty--; valEl.textContent = qty; } };
+        document.getElementById('dynQtyPlus').onclick = () => { if (qty < prod.stok) { qty++; valEl.textContent = qty; } };
+        document.getElementById('dynAddCartBtn').onclick = (e) => IarhUI.handleAddToCart(prod.id, qty, e);
+        document.getElementById('dynBuyNowBtn').onclick = () => IarhUI.handleBuyNow(prod.id, qty);
+    } else {
+        purchaseBox.innerHTML = `<button type="button" class="product-btn" disabled style="opacity:0.45;cursor:not-allowed;">Stok Habis</button>`;
+    }
+
+    IarhUI.renderReviewsSection(document.getElementById('iarhReviewsHost'), prod);
+})();
+</script>
+</body>
+</html>

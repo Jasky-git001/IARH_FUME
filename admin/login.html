@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login Administrator – IARH FUMÉ</title>
+    <link rel="stylesheet" href="admin.css">
+</head>
+<body style="background:#111;color:#fff;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;">
+
+    <div style="width:100%;max-width:440px;background:#fff;color:#111;border-radius:6px;padding:44px 38px;box-shadow:0 24px 60px rgba(0,0,0,0.45);">
+        <div style="text-align:center;margin-bottom:30px;">
+            <div style="font-size:11px;letter-spacing:3px;text-transform:uppercase;color:#777;margin-bottom:8px;">IARH FUMÉ</div>
+            <h1 style="font-size:22px;letter-spacing:3px;text-transform:uppercase;font-weight:500;">Admin Portal</h1>
+            <p style="font-size:12px;color:#666;margin-top:6px;">Portal Pengelolaan Produk, Pesanan &amp; Laporan Penjualan</p>
+        </div>
+
+        <div id="admLoginErr" class="adm-flash error" style="display:none;"></div>
+
+        <form id="admLoginForm">
+            <div class="adm-form-group">
+                <label for="username">Username Admin</label>
+                <input type="text" id="username" class="adm-input" required placeholder="Masukkan username admin">
+            </div>
+            <div class="adm-form-group">
+                <label for="password">Password</label>
+                <input type="password" id="password" class="adm-input" required placeholder="Masukkan password admin">
+            </div>
+            <button type="submit" class="btn-adm" style="width:100%;padding:13px;">Masuk ke Dashboard Admin</button>
+        </form>
+
+        <div style="margin-top:20px;padding:14px;background:#fafafa;border:1px dashed rgba(0,0,0,0.2);border-radius:4px;font-size:12px;color:#444;line-height:1.6;">
+            <strong>Akun Demo Admin:</strong><br>
+            Username: <code>admin</code> &nbsp;|&nbsp; Password: <code>admin123</code>
+            <div style="margin-top:8px;">
+                <button type="button" id="fillDemoAdm" class="btn-adm outline" style="padding:5px 10px;font-size:10px;">Isi Otomatis Akun Admin</button>
+            </div>
+        </div>
+
+        <div style="margin-top:22px;padding-top:18px;border-top:1px solid rgba(0,0,0,0.08);text-align:center;">
+            <a href="../index.html" style="font-size:12px;color:#555;text-decoration:underline;">← Kembali ke Halaman Utama Toko</a>
+        </div>
+    </div>
+
+    <script src="../js/store.js"></script>
+    <script>
+        (function () {
+            if (IarhStore.isAdminLoggedIn()) {
+                window.location.href = 'index.html';
+                return;
+            }
+
+            const flash = IarhStore.popFlash();
+            const errBox = document.getElementById('admLoginErr');
+            if (flash && flash.type !== 'success') {
+                errBox.textContent = flash.message;
+                errBox.style.display = 'flex';
+            }
+
+            document.getElementById('fillDemoAdm').onclick = () => {
+                document.getElementById('username').value = 'admin';
+                document.getElementById('password').value = 'admin123';
+            };
+
+            document.getElementById('admLoginForm').onsubmit = (e) => {
+                e.preventDefault();
+                const res = IarhStore.loginAdmin(
+                    document.getElementById('username').value,
+                    document.getElementById('password').value
+                );
+                if (!res.ok) {
+                    errBox.textContent = res.error;
+                    errBox.style.display = 'flex';
+                    return;
+                }
+                IarhStore.setFlash('success', 'Selamat datang di Panel Admin, ' + res.admin.nama + '!');
+                window.location.href = 'index.html';
+            };
+        })();
+    </script>
+</body>
+</html>

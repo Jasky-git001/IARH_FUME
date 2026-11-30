@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kelola Produk – Admin IARH FUMÉ</title>
+    <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+    <div id="adminApp">
+        <div class="panel-card">
+            <div class="panel-card-head">
+                <div>
+                    <h3>Daftar Produk Parfum</h3>
+                    <p style="font-size:12px;color:#666;margin-top:4px;">Kelola katalog, harga modal, harga jual, margin laba, dan stok parfum secara langsung.</p>
+                </div>
+                <a href="product-add.html" class="btn-adm">+ Tambah Parfum Baru</a>
+            </div>
+        </div>
+
+        <div class="adm-filter-bar">
+            <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+                <input type="text" id="prodSearch" class="adm-input" style="width:240px;" placeholder="Cari nama atau aroma...">
+                <select id="prodCat" class="adm-select" style="width:200px;">
+                    <option value="0">Semua Kategori</option>
+                </select>
+                <button type="button" id="prodReset" class="btn-adm outline" style="padding:9px 14px;">Reset</button>
+            </div>
+            <span id="prodCountLabel" style="font-size:12px;color:#666;">Total: 0 produk</span>
+        </div>
+
+        <div class="panel-card">
+            <div class="table-scroll">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>Foto</th>
+                            <th>Nama Parfum</th>
+                            <th>Kategori</th>
+                            <th class="num">Harga Modal</th>
+                            <th class="num">Harga Jual</th>
+                            <th class="num">Margin / Laba</th>
+                            <th class="ctr">Stok</th>
+                            <th class="ctr">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="productsTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script src="../js/store.js"></script>
+    <script src="admin.js"></script>
+    <script>
+        (function () {
+            if (!IarhAdmin.renderAdminShell('Kelola Produk Parfum', 'products')) return;
+
+            const catSelect = document.getElementById('prodCat');
+            const searchInput = document.getElementById('prodSearch');
+            const tbody = document.getElementById('productsTableBody');
+            const countLabel = document.getElementById('prodCountLabel');
+
+            IarhStore.getCategories().forEach(c => {
+                const opt = document.createElement('option');
+                opt.value = c.id;
+                opt.textContent = c.nama_kategori;
+                catSelect.appendChild(opt);
+            });
+
+            function renderTable() {
+                const list = IarhStore.getProducts({
+                    q: searchInput.value.trim(),
+                    category_id: Number(catSelect.value),
+                    sort: 'latest'
+                });
+                countLabel.innerHTML = `Total: <strong>${list.length}</strong> parfum`;
+
+                if (list.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="8" class="ctr" style="padding:36px;color:#777;">Tidak ada data parfum yang sesuai.</td></tr>`;
+                    return;
+                }
+
+                tbody.innerHTML = list.map(p => {
+                    const margin = p.harga_jual - p.harga_modal;
+                    const imgSrc = p.foto.startsWith('data:') ? p.foto : `../${p.foto}`;
+                    const viewUrl = `../${IarhStore.getProductDetailUrl(p)}`;
+                    const stockBadge = p.stok > 5
+                        ? `<span class="adm-badge">${p.stok} pcs</span>`
+                        : (p.stok > 0 ? `<span class="adm-badge">${p.stok} pcs (Menipis)</span>` : `<span class="adm-badge danger">Habis</span>`);
+
+                    return `
+                        <tr>
+                            <td>
+                                <img src="${IarhStore.escapeHtml(imgSrc)}" alt="${IarhStore.escapeHtml(p.nama_produk)}" style="width:48px;height:48px;object-fit:cover;border-radius:4px;border:1px solid rgba(0,0,0,0.1);">
+                            </td>
+                            <td>
+                                <a href="${IarhStore.escapeHtml(viewUrl)}" target="_blank" style="font-weight:600;color:#111;text-decoration:none;">${IarhStore.escapeHtml(p.nama_produk)}</a>
+                                <div style="font-size:11px;color:#777;margin-top:2px;">${IarhStore.escapeHtml(p.tag)}</div>
+                            </td>
+                            <td><span class="adm-badge">${IarhStore.escapeHtml(p.nama_kategori)}</span></td>
+                            <td class="num" style="color:#666;">${IarhStore.formatRupiah(p.harga_modal)}</td>
+                            <td class="num"><strong>${IarhStore.formatRupiah(p.harga_jual)}</strong></td>
+                            <td class="num" style="font-weight:600;">+${IarhStore.formatRupiah(margin)}</td>
+                            <td class="ctr">${stockBadge}</td>
+                            <td class="ctr" style="white-space:nowrap;">
+                                <a href="product-edit.html?id=${p.id}" class="btn-adm outline" style="padding:6px 12px;margin-right:4px;">Edit</a>
+                                <button type="button" class="btn-adm danger" style="padding:6px 12px;" data-del="${p.id}" data-name="${IarhStore.escapeHtml(p.nama_produk)}">Hapus</button>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+
+                tbody.querySelectorAll('[data-del]').forEach(btn => {
+                    btn.onclick = async () => {
+                        const id = Number(btn.getAttribute('data-del'));
+                        const name = btn.getAttribute('data-name');
+                        const ok = await IarhAdmin.confirmModal('Hapus Produk?', `Produk "${name}" akan dihapus permanen dari katalog.`, 'Ya, Hapus');
+                        if (!ok) return;
+                        const res = IarhStore.deleteProduct(id);
+                        if (!res.ok) {
+                            IarhAdmin.showToast(res.error, true);
+                            return;
+                        }
+                        IarhAdmin.showToast(`Produk "${name}" berhasil dihapus.`);
+                        renderTable();
+                    };
+                });
+            }
+
+            searchInput.addEventListener('input', renderTable);
+            catSelect.addEventListener('change', renderTable);
+            document.getElementById('prodReset').onclick = () => {
+                searchInput.value = '';
+                catSelect.value = '0';
+                renderTable();
+            };
+
+            renderTable();
+        })();
+    </script>
+</body>
+</html>

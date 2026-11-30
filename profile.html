@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Profil Saya – IARH FUMÉ</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="features.css">
+</head>
+<body>
+
+<header class="navbar">
+    <div class="menu-toggle" id="mobile-menu" onclick="toggleMenu()">
+        <span class="bar"></span>
+        <span class="bar"></span>
+        <span class="bar"></span>
+    </div>
+    <div class="logo">IARH FUMÉ</div>
+    <nav class="nav-links" id="nav-links">
+        <a href="index.html">Home</a>
+        <a href="products.html">Catalog</a>
+        <a href="index.html#contact">Contact</a>
+    </nav>
+    <a href="cart.html" class="cart-btn">
+        <img src="img/cart.png" alt="Cart" class="cart-icon">
+        <span id="cartBadge" class="cart-badge">0</span>
+    </a>
+</header>
+
+<section class="page-shell">
+    <div class="page-container">
+        <div class="page-header-block">
+            <div>
+                <small>Account Settings</small>
+                <h1>Profil &amp; Keamanan</h1>
+                <p>Kelola informasi pribadi, alamat pengiriman default, dan kata sandi akun Anda.</p>
+            </div>
+            <a href="orders.html" class="btn-outline">Riwayat Pesanan</a>
+        </div>
+
+        <div id="profileAlert" class="iarh-flash" style="display:none;margin:0 0 24px;"></div>
+
+        <div class="profile-grid">
+            <div class="iarh-box" style="text-align:center;">
+                <div id="profAvatar" style="width:74px;height:74px;border-radius:50%;background:#111;color:#fff;font-size:28px;font-weight:600;display:flex;align-items:center;justify-content:center;margin:0 auto 16px;">U</div>
+                <h2 id="profNameCard" style="font-size:17px;margin-bottom:4px;">-</h2>
+                <p id="profEmailCard" style="font-size:12px;color:#777;margin-bottom:14px;">-</p>
+                <span class="status-badge">Pelanggan Terverifikasi</span>
+                <div style="margin-top:22px;padding-top:18px;border-top:1px solid rgba(0,0,0,0.08);text-align:left;font-size:12px;color:#555;line-height:1.9;">
+                    <div><strong>Bergabung:</strong> <span id="profJoined">-</span></div>
+                    <div><strong>Nomor HP:</strong> <span id="profPhoneCard">-</span></div>
+                </div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:24px;">
+                <div class="iarh-box">
+                    <h2 style="font-size:14px;letter-spacing:2px;text-transform:uppercase;margin-bottom:20px;">Informasi Pribadi &amp; Pengiriman</h2>
+                    <form id="profileInfoForm">
+                        <div class="form-group">
+                            <label for="profNama">Nama Lengkap</label>
+                            <input type="text" id="profNama" class="form-control" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="profEmail">Email (Tidak dapat diubah)</label>
+                            <input type="email" id="profEmail" class="form-control" disabled>
+                        </div>
+                        <div class="form-group">
+                            <label for="profHp">Nomor Handphone / WhatsApp</label>
+                            <input type="text" id="profHp" class="form-control" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="profAlamat">Alamat Pengiriman Default</label>
+                            <textarea id="profAlamat" class="form-control" rows="3" required></textarea>
+                        </div>
+                        <button type="submit" class="btn-solid-sm">Simpan Perubahan</button>
+                    </form>
+                </div>
+
+                <div class="iarh-box">
+                    <h2 style="font-size:14px;letter-spacing:2px;text-transform:uppercase;margin-bottom:20px;">Ganti Password</h2>
+                    <form id="profilePassForm">
+                        <div class="form-group">
+                            <label for="oldPass">Password Lama</label>
+                            <input type="password" id="oldPass" class="form-control" required placeholder="Masukkan password lama">
+                        </div>
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+                            <div class="form-group">
+                                <label for="newPass">Password Baru</label>
+                                <input type="password" id="newPass" class="form-control" required placeholder="Minimal 6 karakter">
+                            </div>
+                            <div class="form-group">
+                                <label for="confirmPass">Ulangi Password Baru</label>
+                                <input type="password" id="confirmPass" class="form-control" required placeholder="Ketik ulang password">
+                            </div>
+                        </div>
+                        <button type="submit" class="btn-outline">Update Password</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<footer class="footer-saff" id="contact">
+    <div class="footer-line"></div>
+    <div class="footer-bottom">© 2026 IARH FUMÉ</div>
+</footer>
+
+<script src="js/store.js"></script>
+<script src="js/storefront.js"></script>
+<script>
+(function () {
+    const user = IarhStore.getCurrentUser();
+    if (!user) {
+        IarhStore.setFlash('warning', 'Silakan masuk untuk mengakses profil Anda.');
+        window.location.href = 'login.html?redirect=profile.html';
+        return;
+    }
+
+    function showAlert(msg, isErr = false) {
+        const el = document.getElementById('profileAlert');
+        el.className = 'iarh-flash ' + (isErr ? 'error' : 'success');
+        el.textContent = msg;
+        el.style.display = 'flex';
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function bindUser(u) {
+        document.getElementById('profAvatar').textContent = (u.nama || 'U').charAt(0).toUpperCase();
+        document.getElementById('profNameCard').textContent = u.nama;
+        document.getElementById('profEmailCard').textContent = u.email;
+        document.getElementById('profJoined').textContent = IarhStore.formatDateID(u.created_at);
+        document.getElementById('profPhoneCard').textContent = u.no_hp;
+
+        document.getElementById('profNama').value = u.nama;
+        document.getElementById('profEmail').value = u.email;
+        document.getElementById('profHp').value = u.no_hp;
+        document.getElementById('profAlamat').value = u.alamat;
+    }
+    bindUser(user);
+
+    document.getElementById('profileInfoForm').onsubmit = (e) => {
+        e.preventDefault();
+        const res = IarhStore.updateUserProfile(user.id, {
+            nama: document.getElementById('profNama').value,
+            no_hp: document.getElementById('profHp').value,
+            alamat: document.getElementById('profAlamat').value
+        });
+        if (!res.ok) return showAlert(res.error, true);
+        bindUser(res.user);
+        showAlert('Data profil berhasil diperbarui.');
+    };
+
+    document.getElementById('profilePassForm').onsubmit = (e) => {
+        e.preventDefault();
+        const res = IarhStore.changeUserPassword(
+            user.id,
+            document.getElementById('oldPass').value,
+            document.getElementById('newPass').value,
+            document.getElementById('confirmPass').value
+        );
+        if (!res.ok) return showAlert(res.error, true);
+        document.getElementById('profilePassForm').reset();
+        showAlert('Password akun Anda berhasil diganti.');
+    };
+})();
+</script>
+</body>
+</html>

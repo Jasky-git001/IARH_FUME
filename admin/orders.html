@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kelola Pesanan – Admin IARH FUMÉ</title>
+    <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+    <div id="adminApp">
+        <div class="panel-card">
+            <div class="panel-card-head">
+                <div>
+                    <h3>Manajemen Pesanan Masuk</h3>
+                    <p style="font-size:12px;color:#666;margin-top:4px;">Kelola transaksi dan perbarui status pengiriman parfum ke seluruh pembeli.</p>
+                </div>
+                <a href="reports.html" class="btn-adm outline">Rekap Laporan Penjualan</a>
+            </div>
+        </div>
+
+        <div class="adm-filter-bar">
+            <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+                <input type="text" id="ordSearch" class="adm-input" style="width:240px;" placeholder="Cari invoice / nama pembeli...">
+                <select id="ordStatus" class="adm-select" style="width:210px;">
+                    <option value="">Semua Status Pesanan</option>
+                    <option value="Menunggu Pembayaran">Menunggu Pembayaran</option>
+                    <option value="Pembayaran Berhasil">Pembayaran Berhasil</option>
+                    <option value="Diproses">Diproses</option>
+                    <option value="Dikemas">Dikemas</option>
+                    <option value="Dikirim">Dikirim</option>
+                    <option value="Selesai">Selesai</option>
+                    <option value="Pengembalian Diajukan">Pengembalian Diajukan</option>
+                    <option value="Pengembalian Disetujui">Pengembalian Disetujui</option>
+                    <option value="Pengembalian Ditolak">Pengembalian Ditolak</option>
+                    <option value="Dibatalkan">Dibatalkan</option>
+                </select>
+                <button type="button" id="ordReset" class="btn-adm outline" style="padding:9px 14px;">Reset</button>
+            </div>
+            <span id="ordCountLabel" style="font-size:12px;color:#666;">Total: 0 transaksi</span>
+        </div>
+
+        <div class="panel-card">
+            <div class="table-scroll">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>Invoice</th>
+                            <th>Nama Pembeli</th>
+                            <th>Tanggal Masuk</th>
+                            <th>Metode Bayar</th>
+                            <th class="num">Total Tagihan</th>
+                            <th>Status Bayar</th>
+                            <th>Status Pesanan</th>
+                            <th class="ctr">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ordersTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script src="../js/store.js"></script>
+    <script src="admin.js"></script>
+    <script>
+        (function () {
+            if (!IarhAdmin.renderAdminShell('Kelola Pesanan Masuk', 'orders')) return;
+
+            const searchInput = document.getElementById('ordSearch');
+            const statusSelect = document.getElementById('ordStatus');
+            const tbody = document.getElementById('ordersTableBody');
+            const countLabel = document.getElementById('ordCountLabel');
+
+            function renderTable() {
+                const list = IarhStore.getAllOrders({
+                    q: searchInput.value.trim(),
+                    status: statusSelect.value
+                });
+                countLabel.innerHTML = `Total: <strong>${list.length}</strong> transaksi`;
+
+                if (list.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="8" class="ctr" style="padding:36px;color:#777;">Tidak ada data pesanan yang ditemukan.</td></tr>`;
+                    return;
+                }
+
+                tbody.innerHTML = list.map(o => {
+                    const payBadge = o.status_pembayaran === 'Pembayaran Berhasil' ? 'solid' : '';
+                    let ordBadge = '';
+                    if (o.status_pesanan === 'Selesai') ordBadge = 'solid';
+                    else if (o.status_pesanan.includes('Pengembalian') || o.status_pesanan === 'Dibatalkan') ordBadge = 'danger';
+
+                    return `
+                        <tr>
+                            <td style="font-family:monospace;font-weight:600;">${IarhStore.escapeHtml(o.invoice)}</td>
+                            <td>
+                                <strong>${IarhStore.escapeHtml(o.user_nama)}</strong>
+                                <div style="font-size:11px;color:#777;">${IarhStore.escapeHtml(o.user_email)}</div>
+                            </td>
+                            <td style="color:#666;">${IarhStore.formatDateTimeID(o.tanggal)}</td>
+                            <td>${IarhStore.escapeHtml(o.metode_pembayaran)}</td>
+                            <td class="num"><strong>${IarhStore.formatRupiah(o.total_pembayaran)}</strong></td>
+                            <td><span class="adm-badge ${payBadge}">${IarhStore.escapeHtml(o.status_pembayaran)}</span></td>
+                            <td><span class="adm-badge ${ordBadge}">${IarhStore.escapeHtml(o.status_pesanan)}</span></td>
+                            <td class="ctr"><a href="order-detail.html?id=${o.id}" class="btn-adm outline" style="padding:6px 12px;">Kelola</a></td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+
+            searchInput.addEventListener('input', renderTable);
+            statusSelect.addEventListener('change', renderTable);
+            document.getElementById('ordReset').onclick = () => {
+                searchInput.value = '';
+                statusSelect.value = '';
+                renderTable();
+            };
+
+            renderTable();
+        })();
+    </script>
+</body>
+</html>

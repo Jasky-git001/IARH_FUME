@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Profil & Password – Admin IARH FUMÉ</title>
+    <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+    <div id="adminApp">
+        <div class="panel-card">
+            <div class="panel-card-head">
+                <div>
+                    <h3>Pengaturan Akun &amp; Keamanan</h3>
+                    <p style="font-size:12px;color:#666;margin-top:4px;">Kelola identitas akun pengelola dan perbarui password login administrator.</p>
+                </div>
+                <span class="adm-badge solid">Administrator Terverifikasi</span>
+            </div>
+        </div>
+
+        <div id="admProfAlert" class="adm-flash" style="display:none;"></div>
+
+        <div class="adm-grid-2">
+            <div class="panel-card">
+                <div class="panel-card-head"><h3>Informasi Akun Admin</h3></div>
+                <div class="panel-card-body">
+                    <form id="admInfoForm">
+                        <div class="adm-form-group">
+                            <label for="admNama">Nama Lengkap Admin</label>
+                            <input type="text" id="admNama" class="adm-input" required>
+                        </div>
+                        <div class="adm-form-group">
+                            <label for="admUsername">Username Login</label>
+                            <input type="text" id="admUsername" class="adm-input" required>
+                        </div>
+                        <button type="submit" class="btn-adm" style="width:100%;">Simpan Perubahan Profil</button>
+                    </form>
+                </div>
+            </div>
+
+            <div class="panel-card">
+                <div class="panel-card-head"><h3>Ganti Password Admin</h3></div>
+                <div class="panel-card-body">
+                    <form id="admPassForm">
+                        <div class="adm-form-group">
+                            <label for="admOldPass">Password Lama</label>
+                            <input type="password" id="admOldPass" class="adm-input" required placeholder="Masukkan password saat ini">
+                        </div>
+                        <div class="adm-form-group">
+                            <label for="admNewPass">Password Baru</label>
+                            <input type="password" id="admNewPass" class="adm-input" required placeholder="Minimal 6 karakter">
+                        </div>
+                        <div class="adm-form-group">
+                            <label for="admConfPass">Konfirmasi Password Baru</label>
+                            <input type="password" id="admConfPass" class="adm-input" required placeholder="Ketik ulang password baru">
+                        </div>
+                        <button type="submit" class="btn-adm outline" style="width:100%;">Perbarui Password Admin</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="panel-card" style="margin-top:24px;">
+            <div class="panel-card-head">
+                <div>
+                    <h3>Reset Data Toko (Kosongkan Data)</h3>
+                    <p style="font-size:12px;color:#666;margin-top:4px;">Mengosongkan semua akun pembeli, pesanan, laporan keuangan, ulasan, dan mengatur ulang seluruh stok parfum menjadi 0.</p>
+                </div>
+                <button type="button" id="resetStoreBtn" class="btn-adm danger">Kosongkan Semua Data</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="../js/store.js"></script>
+    <script src="admin.js"></script>
+    <script>
+        (function () {
+            const admin = IarhAdmin.renderAdminShell('Pengaturan Akun & Password', 'profile');
+            if (!admin) return;
+
+            document.getElementById('admNama').value = admin.nama;
+            document.getElementById('admUsername').value = admin.username;
+
+            function showMsg(msg, isErr = false) {
+                const box = document.getElementById('admProfAlert');
+                box.className = 'adm-flash' + (isErr ? ' error' : '');
+                box.textContent = msg;
+                box.style.display = 'flex';
+            }
+
+            document.getElementById('admInfoForm').onsubmit = (e) => {
+                e.preventDefault();
+                const res = IarhStore.updateAdminProfile(admin.id, {
+                    nama: document.getElementById('admNama').value,
+                    username: document.getElementById('admUsername').value
+                });
+                if (!res.ok) return showMsg(res.error, true);
+                IarhStore.setFlash('success', 'Data profil admin berhasil diperbarui.');
+                window.location.reload();
+            };
+
+            document.getElementById('admPassForm').onsubmit = (e) => {
+                e.preventDefault();
+                const res = IarhStore.changeAdminPassword(
+                    admin.id,
+                    document.getElementById('admOldPass').value,
+                    document.getElementById('admNewPass').value,
+                    document.getElementById('admConfPass').value
+                );
+                if (!res.ok) return showMsg(res.error, true);
+                document.getElementById('admPassForm').reset();
+                showMsg('Password admin berhasil diganti!');
+            };
+
+            document.getElementById('resetStoreBtn').onclick = async () => {
+                const ok = await IarhAdmin.confirmModal(
+                    'Kosongkan Semua Data?',
+                    'Semua akun pembeli, pesanan, laporan penjualan, ulasan, dan stok produk (menjadi 0) akan direset. Lanjutkan?',
+                    'Ya, Kosongkan'
+                );
+                if (!ok) return;
+                IarhStore.resetStoreData();
+                IarhStore.setFlash('success', 'Seluruh data akun, laporan keuangan, dan stok berhasil dikosongkan.');
+                window.location.href = 'index.html';
+            };
+        })();
+    </script>
+</body>
+</html>

@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Catalog – IARH FUMÉ</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="features.css">
+</head>
+<body>
+
+<header class="navbar">
+    <div class="menu-toggle" id="mobile-menu" onclick="toggleMenu()">
+        <span class="bar"></span>
+        <span class="bar"></span>
+        <span class="bar"></span>
+    </div>
+    <div class="logo">IARH FUMÉ</div>
+    <nav class="nav-links" id="nav-links">
+        <a href="index.html">Home</a>
+        <a href="products.html">Catalog</a>
+        <a href="index.html#contact">Contact</a>
+    </nav>
+    <a href="cart.html" class="cart-btn">
+        <img src="img/cart.png" alt="Cart" class="cart-icon">
+        <span id="cartBadge" class="cart-badge">0</span>
+    </a>
+</header>
+
+<section class="page-shell">
+    <div class="page-container">
+        <div class="page-header-block">
+            <div>
+                <small>Fragrance Collection</small>
+                <h1>Katalog Parfum</h1>
+                <p>Jelajahi seluruh koleksi parfum IARH FUMÉ berdasarkan karakter aroma, harga, dan ulasan pelanggan.</p>
+            </div>
+            <div style="font-size:12px;color:#777;">
+                <a href="index.html" style="color:#111;text-decoration:none;">Home</a> / Catalog
+            </div>
+        </div>
+
+        <div class="catalog-layout">
+            <aside class="catalog-sidebar">
+                <div class="sidebar-card">
+                    <h3>Cari Parfum</h3>
+                    <form id="searchForm">
+                        <input type="text" id="searchInput" class="form-control" placeholder="Cari nama atau aroma...">
+                    </form>
+                </div>
+
+                <div class="sidebar-card">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+                        <h3 style="margin-bottom:0;">Kategori Aroma</h3>
+                        <button type="button" id="resetFilterBtn" style="background:none;border:none;font-size:11px;color:#666;cursor:pointer;text-decoration:underline;">Reset</button>
+                    </div>
+                    <div class="cat-filter-list" id="catFilterList"></div>
+                </div>
+
+                <div class="sidebar-card" style="background:#111;color:#fff;border-color:#111;">
+                    <h3 style="color:#fff;">Butuh Rekomendasi?</h3>
+                    <p style="font-size:12px;color:#ccc;line-height:1.7;margin-bottom:14px;">
+                        Konsultasikan karakter aroma yang sesuai dengan kepribadian atau acara Anda bersama tim kami.
+                    </p>
+                    <a href="https://wa.me/6281234567890" target="_blank" class="btn-outline" style="border-color:#fff;color:#fff;width:100%;">Chat WhatsApp</a>
+                </div>
+            </aside>
+
+            <div>
+                <div class="catalog-toolbar">
+                    <div id="catalogCountText" style="font-size:13px;color:#555;">Menampilkan 0 parfum</div>
+                    <div style="display:flex;align-items:center;gap:10px;">
+                        <label for="sortSelect" style="font-size:12px;color:#666;">Urutkan:</label>
+                        <select id="sortSelect" class="form-control" style="width:auto;padding:8px 12px;font-size:12px;">
+                            <option value="id_asc">Koleksi Utama</option>
+                            <option value="latest">Terbaru</option>
+                            <option value="price_low">Harga: Rendah ke Tinggi</option>
+                            <option value="price_high">Harga: Tinggi ke Rendah</option>
+                            <option value="rating">Rating Tertinggi</option>
+                            <option value="name">Nama (A–Z)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div id="catalogGrid" class="catalog-grid"></div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<footer class="footer-saff" id="contact">
+    <div class="footer-line"></div>
+    <div class="footer-grid">
+        <div class="footer-col">
+            <h4>ABOUT US</h4>
+            <p class="footer-about">IARH FUMÉ is an independent fragrance house exploring modern perfumery through balance, character, and understated luxury.</p>
+        </div>
+        <div class="footer-col">
+            <h4>SOCIAL</h4>
+            <a href="#">Instagram</a>
+            <a href="#">TikTok</a>
+            <a href="#">X</a>
+        </div>
+        <div class="footer-col">
+            <h4>FAQ</h4>
+            <a href="#">Shipping</a>
+            <a href="#">Returns</a>
+            <a href="#">Product Care</a>
+        </div>
+        <div class="footer-col">
+            <h4>CONTACT</h4>
+            <p>Customer Service<br><a href="mailto:cs@iarhfume.com">cs@iarhfume.com</a></p>
+        </div>
+    </div>
+    <div class="footer-bottom">© 2026 IARH FUMÉ</div>
+</footer>
+
+<script src="js/store.js"></script>
+<script src="js/storefront.js"></script>
+<script>
+(function () {
+    const params = new URLSearchParams(window.location.search);
+    let activeCategory = params.get('category') || '';
+    let searchQuery = params.get('q') || '';
+    let sortBy = params.get('sort') || 'id_asc';
+
+    const searchInput = document.getElementById('searchInput');
+    const sortSelect = document.getElementById('sortSelect');
+    const catList = document.getElementById('catFilterList');
+    const grid = document.getElementById('catalogGrid');
+    const countText = document.getElementById('catalogCountText');
+
+    searchInput.value = searchQuery;
+    sortSelect.value = sortBy;
+
+    function renderCategories() {
+        const categories = IarhStore.getCategories();
+        let html = `<button type="button" class="cat-filter-btn ${activeCategory === '' ? 'active' : ''}" data-slug=""><span>Semua Kategori</span><span>→</span></button>`;
+        categories.forEach(c => {
+            html += `<button type="button" class="cat-filter-btn ${activeCategory === c.slug ? 'active' : ''}" data-slug="${IarhStore.escapeHtml(c.slug)}"><span>${IarhStore.escapeHtml(c.nama_kategori)}</span><span>→</span></button>`;
+        });
+        catList.innerHTML = html;
+        catList.querySelectorAll('.cat-filter-btn').forEach(btn => {
+            btn.onclick = () => {
+                activeCategory = btn.getAttribute('data-slug');
+                renderCategories();
+                renderProducts();
+            };
+        });
+    }
+
+    function renderProducts() {
+        const products = IarhStore.getProducts({
+            q: searchQuery,
+            category: activeCategory,
+            sort: sortBy
+        });
+
+        countText.innerHTML = `Menampilkan <strong>${products.length}</strong> parfum${searchQuery ? ` untuk "<em>${IarhStore.escapeHtml(searchQuery)}</em>"` : ''}`;
+
+        if (products.length === 0) {
+            grid.innerHTML = `
+                <div class="iarh-box" style="grid-column:1/-1;text-align:center;padding:50px 24px;">
+                    <p style="font-size:15px;font-weight:500;margin-bottom:6px;">Tidak ada parfum ditemukan</p>
+                    <p style="font-size:12px;color:#777;margin-bottom:18px;">Coba gunakan kata kunci lain atau pilih kategori berbeda.</p>
+                    <button type="button" class="btn-solid-sm" id="clearEmptyFilter">Lihat Semua Koleksi</button>
+                </div>
+            `;
+            document.getElementById('clearEmptyFilter').onclick = resetAll;
+            return;
+        }
+
+        const isAdmin = IarhStore.isAdminLoggedIn();
+        grid.innerHTML = products.map(p => {
+            const url = IarhStore.getProductDetailUrl(p);
+            const hoverImg = p.foto_hover || p.foto;
+            const ratingHtml = p.rating > 0
+                ? `<span class="card-rating-mini">★ ${Number(p.rating).toFixed(1)}</span>`
+                : `<span style="color:#999;">Baru</span>`;
+            const stockHtml = p.stok > 0
+                ? `<span>Stok: ${p.stok}</span>`
+                : `<span class="card-stock-out">Habis</span>`;
+            const btnHtml = (!isAdmin && p.stok > 0)
+                ? `<button type="button" class="add-cart-btn" data-id="${p.id}">+</button>`
+                : '';
+
+            return `
+                <a href="${IarhStore.escapeHtml(url)}" class="card-link">
+                    <div class="card">
+                        <div class="img-box">
+                            <img src="${IarhStore.escapeHtml(p.foto)}" class="img-main" alt="${IarhStore.escapeHtml(p.nama_produk)}">
+                            <img src="${IarhStore.escapeHtml(hoverImg)}" class="img-hover" alt="${IarhStore.escapeHtml(p.nama_produk)}">
+                        </div>
+                        <h3>${IarhStore.escapeHtml(p.nama_produk)}</h3>
+                        <p>${IarhStore.escapeHtml(p.tag)}</p>
+                        <span>${IarhStore.formatRupiah(p.harga_jual)}</span>
+                        <div class="card-meta-row">
+                            ${ratingHtml}
+                            ${stockHtml}
+                        </div>
+                        ${btnHtml}
+                    </div>
+                </a>
+            `;
+        }).join('');
+
+        grid.querySelectorAll('.add-cart-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                IarhUI.handleAddToCart(Number(btn.getAttribute('data-id')), 1, e);
+            });
+        });
+    }
+
+    function resetAll() {
+        activeCategory = '';
+        searchQuery = '';
+        sortBy = 'id_asc';
+        searchInput.value = '';
+        sortSelect.value = 'id_asc';
+        renderCategories();
+        renderProducts();
+    }
+
+    searchInput.addEventListener('input', () => {
+        searchQuery = searchInput.value.trim();
+        renderProducts();
+    });
+    document.getElementById('searchForm').onsubmit = (e) => {
+        e.preventDefault();
+        searchQuery = searchInput.value.trim();
+        renderProducts();
+    };
+    sortSelect.onchange = () => {
+        sortBy = sortSelect.value;
+        renderProducts();
+    };
+    document.getElementById('resetFilterBtn').onclick = resetAll;
+
+    renderCategories();
+    renderProducts();
+})();
+</script>
+</body>
+</html>
