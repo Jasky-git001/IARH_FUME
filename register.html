@@ -84,9 +84,19 @@
         return;
     }
 
-    document.getElementById('registerForm').onsubmit = (e) => {
+    document.getElementById('registerForm').onsubmit = async (e) => {
         e.preventDefault();
         const errBox = document.getElementById('regError');
+        const submitBtn = e.target.querySelector('button[type="submit"]');
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Menyimpan...';
+        }
+
+        if (IarhStore.isSupabaseEnabled()) {
+            await IarhStore.syncFromSupabase();
+        }
+
         const res = IarhStore.registerUser({
             nama: document.getElementById('nama').value,
             email: document.getElementById('email').value,
@@ -99,6 +109,22 @@
         if (!res.ok) {
             errBox.innerHTML = res.errors.map(err => `<div>• ${IarhStore.escapeHtml(err)}</div>`).join('');
             errBox.style.display = 'flex';
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Daftar Akun Sekarang';
+            }
+            return;
+        }
+
+        await IarhStore.waitForSync();
+        const syncErr = IarhStore.getLastSyncError();
+        if (syncErr) {
+            errBox.innerHTML = `<div>• Gagal menyimpan ke Supabase: ${IarhStore.escapeHtml(syncErr)}</div><div style="margin-top:4px;font-size:11px;">Pastikan Anda sudah menjalankan file <code>database/iarh_fume_supabase.sql</code> di SQL Editor Supabase.</div>`;
+            errBox.style.display = 'flex';
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Daftar Akun Sekarang';
+            }
             return;
         }
 

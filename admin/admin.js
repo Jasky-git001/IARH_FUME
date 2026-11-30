@@ -123,6 +123,16 @@
         const mobLogout = document.getElementById('admMobileLogout');
         if (mobLogout) mobLogout.onclick = doLogout;
 
+        // Refresh read-only admin views automatically when remote Supabase data changed
+        const pageFile = window.location.pathname.split('/').pop().toLowerCase();
+        if (['index.html', 'products.html', 'orders.html', 'users.html', 'reports.html', ''].includes(pageFile)) {
+            global.addEventListener('iarh:synced', (ev) => {
+                if (ev.detail && ev.detail.changed) {
+                    window.location.reload();
+                }
+            });
+        }
+
         return admin;
     }
 

@@ -34,6 +34,15 @@
         return Object.assign(headers, extra);
     }
 
+    const pendingSyncs = new Set();
+    let lastSyncError = null;
+
+    function trackSync(promise) {
+        pendingSyncs.add(promise);
+        promise.finally(() => pendingSyncs.delete(promise));
+        return promise;
+    }
+
     async function sbFetch(table, query = '') {
         const res = await global.fetch(`${SUPABASE_CONFIG.url.replace(/\/$/, '')}/rest/v1/${table}${query}`, {
             headers: sbHeaders()
@@ -42,21 +51,33 @@
         return res.json();
     }
 
-    async function sbRequest(table, method, body = null, query = '', extraHeaders = {}) {
-        if (!isSupabaseEnabled()) return;
-        try {
-            const res = await global.fetch(`${SUPABASE_CONFIG.url.replace(/\/$/, '')}/rest/v1/${table}${query}`, {
-                method,
-                headers: sbHeaders(extraHeaders),
-                body: body ? JSON.stringify(body) : undefined
-            });
-            if (!res.ok) {
-                const msg = await res.text().catch(() => '');
-                console.warn(`[IARH Supabase ${method} ${table}] HTTP ${res.status}`, msg);
+    function sbRequest(table, method, body = null, query = '', extraHeaders = {}, onSuccess = null) {
+        if (!isSupabaseEnabled()) return Promise.resolve(null);
+        const p = (async () => {
+            try {
+                lastSyncError = null;
+                const res = await global.fetch(`${SUPABASE_CONFIG.url.replace(/\/$/, '')}/rest/v1/${table}${query}`, {
+                    method,
+                    headers: sbHeaders(extraHeaders),
+                    body: body ? JSON.stringify(body) : undefined,
+                    keepalive: true
+                });
+                const text = await res.text().catch(() => '');
+                if (!res.ok) {
+                    lastSyncError = `Supabase ${method} ${table} gagal (${res.status}): ${text}`;
+                    console.warn('[IARH Supabase]', lastSyncError);
+                    return null;
+                }
+                const data = text ? JSON.parse(text) : null;
+                if (typeof onSuccess === 'function') onSuccess(data);
+                return data;
+            } catch (err) {
+                lastSyncError = err.message;
+                console.warn('[IARH Supabase Sync]', err.message);
+                return null;
             }
-        } catch (err) {
-            console.warn('[IARH Supabase Sync]', err.message);
-        }
+        })();
+        return trackSync(p);
     }
 
     function pad2(n) {
@@ -633,7 +654,6 @@
             };
             db.users.push(newUser);
             saveDB(db);
-            sbRequest('users', 'POST', newUser);
 
             const s = getSession();
             delete s.admin_id;
@@ -643,6 +663,31 @@
             s.user_nama = newUser.nama;
             s.user_email = newUser.email;
             saveSession(s);
+
+            sbRequest('users', 'POST', {
+                nama: newUser.nama,
+                email: newUser.email,
+                password: newUser.password,
+                no_hp: newUser.no_hp,
+                alamat: newUser.alamat,
+                role: newUser.role
+            }, '', { Prefer: 'return=representation' }, (rows) => {
+                if (Array.isArray(rows) && rows[0] && rows[0].id) {
+                    const remoteId = Number(rows[0].id);
+                    const curDb = loadDB();
+                    const localUser = curDb.users.find(u => u.email.toLowerCase() === newUser.email.toLowerCase());
+                    if (localUser) {
+                        localUser.id = remoteId;
+                        curDb.nextId.users = Math.max(curDb.nextId.users || 1, remoteId + 1);
+                        saveDB(curDb);
+                    }
+                    const curSess = getSession();
+                    if (curSess.user_email === newUser.email) {
+                        curSess.user_id = remoteId;
+                        saveSession(curSess);
+                    }
+                }
+            });
 
             return { ok: true, user: newUser };
         },
@@ -905,7 +950,6 @@
             db.products.push(prod);
             saveDB(db);
             sbRequest('products', 'POST', {
-                id: prod.id,
                 category_id: prod.category_id,
                 nama_produk: prod.nama_produk,
                 tag: prod.tag,
@@ -920,6 +964,17 @@
                 foto_hover: prod.foto_hover,
                 page_url: prod.page_url,
                 rating: prod.rating
+            }, '', { Prefer: 'return=representation' }, (rows) => {
+                if (Array.isArray(rows) && rows[0] && rows[0].id) {
+                    const remoteId = Number(rows[0].id);
+                    const curDb = loadDB();
+                    const localP = curDb.products.find(p => p.id === prod.id);
+                    if (localP) {
+                        localP.id = remoteId;
+                        curDb.nextId.products = Math.max(curDb.nextId.products || 1, remoteId + 1);
+                        saveDB(curDb);
+                    }
+                }
             });
             return { ok: true, product: prod };
         },
@@ -1254,8 +1309,8 @@
 
             saveDB(db);
             if (isSupabaseEnabled()) {
+                const detailSnapshot = db.order_details.filter(od => od.order_id === order.id).slice();
                 sbRequest('orders', 'POST', {
-                    id: order.id,
                     user_id: order.user_id,
                     invoice: order.invoice,
                     total_harga: order.total_harga,
@@ -1269,12 +1324,31 @@
                     metode_pembayaran: order.metode_pembayaran,
                     transaction_id: order.transaction_id,
                     paid_at: order.paid_at || null
-                }).then(() => {
-                    const newDetails = db.order_details.filter(od => od.order_id === order.id);
-                    if (newDetails.length) sbRequest('order_details', 'POST', newDetails);
+                }, '', { Prefer: 'return=representation' }, (rows) => {
+                    const remoteOrderId = (Array.isArray(rows) && rows[0] && rows[0].id) ? Number(rows[0].id) : order.id;
+                    if (remoteOrderId !== order.id) {
+                        const curDb = loadDB();
+                        const localOrd = curDb.orders.find(o => o.id === order.id);
+                        if (localOrd) localOrd.id = remoteOrderId;
+                        curDb.order_details.forEach(od => {
+                            if (od.order_id === order.id) od.order_id = remoteOrderId;
+                        });
+                        curDb.nextId.orders = Math.max(curDb.nextId.orders || 1, remoteOrderId + 1);
+                        saveDB(curDb);
+                        order.id = remoteOrderId;
+                    }
+                    const payloadDetails = detailSnapshot.map(d => ({
+                        order_id: remoteOrderId,
+                        product_id: d.product_id,
+                        jumlah: d.jumlah,
+                        harga: d.harga,
+                        harga_modal: d.harga_modal,
+                        subtotal: d.subtotal
+                    }));
+                    if (payloadDetails.length) sbRequest('order_details', 'POST', payloadDetails);
                     if (isCOD) {
-                        newDetails.forEach(d => {
-                            const p = db.products.find(pr => pr.id === d.product_id);
+                        detailSnapshot.forEach(d => {
+                            const p = loadDB().products.find(pr => pr.id === d.product_id);
                             if (p) sbRequest('products', 'PATCH', { stok: p.stok }, `?id=eq.${p.id}`);
                         });
                     }
@@ -1721,6 +1795,16 @@
 
         isSupabaseEnabled,
 
+        getLastSyncError() {
+            return lastSyncError;
+        },
+
+        async waitForSync() {
+            while (pendingSyncs.size > 0) {
+                await Promise.allSettled(Array.from(pendingSyncs));
+            }
+        },
+
         async syncFromSupabase() {
             if (!isSupabaseEnabled()) return false;
             try {
@@ -1787,6 +1871,15 @@
 
                 const maxId = (arr) => arr && arr.length ? Math.max(...arr.map(x => Number(x.id) || 0)) + 1 : 1;
                 const local = loadDB();
+                const snapshot = (d) => JSON.stringify({
+                    categories: d.categories,
+                    products: d.products,
+                    admins: d.admins,
+                    users: d.users,
+                    orders: d.orders,
+                    order_details: d.order_details,
+                    reviews: d.reviews
+                });
                 const merged = {
                     categories: normCats.length ? normCats : local.categories,
                     products: products.length ? products : local.products,
@@ -1807,9 +1900,10 @@
                         reviews: maxId(reviews)
                     }
                 };
+                const changed = snapshot(local) !== snapshot(merged);
                 saveDB(merged);
                 if (typeof global.dispatchEvent === 'function' && typeof global.CustomEvent === 'function') {
-                    global.dispatchEvent(new global.CustomEvent('iarh:synced'));
+                    global.dispatchEvent(new global.CustomEvent('iarh:synced', { detail: { changed } }));
                 }
                 return true;
             } catch (err) {

@@ -62,8 +62,13 @@
                 document.getElementById('password').value = 'admin123';
             };
 
-            document.getElementById('admLoginForm').onsubmit = (e) => {
+            document.getElementById('admLoginForm').onsubmit = async (e) => {
                 e.preventDefault();
+                const btn = e.target.querySelector('button[type="submit"]');
+                if (btn) { btn.disabled = true; btn.textContent = 'Memeriksa...'; }
+                if (IarhStore.isSupabaseEnabled()) {
+                    await IarhStore.syncFromSupabase();
+                }
                 const res = IarhStore.loginAdmin(
                     document.getElementById('username').value,
                     document.getElementById('password').value
@@ -71,6 +76,7 @@
                 if (!res.ok) {
                     errBox.textContent = res.error;
                     errBox.style.display = 'flex';
+                    if (btn) { btn.disabled = false; btn.textContent = 'Masuk ke Dashboard Admin'; }
                     return;
                 }
                 IarhStore.setFlash('success', 'Selamat datang di Panel Admin, ' + res.admin.nama + '!');

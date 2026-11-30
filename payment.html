@@ -171,7 +171,7 @@
     });
     syncChannel();
 
-    document.getElementById('confirmPayBtn').onclick = () => {
+    document.getElementById('confirmPayBtn').onclick = async () => {
         const checked = document.querySelector('input[name="pay_channel"]:checked');
         const method = checked ? checked.value : 'QRIS (Midtrans Sandbox)';
         const res = IarhStore.simulatePayment(order.id, method);
@@ -179,6 +179,7 @@
             IarhUI.showToast(res.error, true);
             return;
         }
+        await IarhStore.waitForSync();
         IarhStore.setFlash('success', `Pembayaran sebesar ${IarhStore.formatRupiah(order.total_pembayaran)} berhasil diverifikasi!`);
         window.location.href = `order-success.html?order_id=${order.id}`;
     };

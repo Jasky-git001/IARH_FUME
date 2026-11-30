@@ -76,16 +76,23 @@
     const params = new URLSearchParams(window.location.search);
     const redirect = params.get('redirect') || 'index.html';
 
-    document.getElementById('loginForm').onsubmit = (e) => {
+    document.getElementById('loginForm').onsubmit = async (e) => {
         e.preventDefault();
         const email = document.getElementById('email').value;
         const password = document.getElementById('password').value;
         const errBox = document.getElementById('loginError');
+        const btn = e.target.querySelector('button[type="submit"]');
+        if (btn) { btn.disabled = true; btn.textContent = 'Memeriksa...'; }
+
+        if (IarhStore.isSupabaseEnabled()) {
+            await IarhStore.syncFromSupabase();
+        }
 
         const res = IarhStore.loginUser(email, password);
         if (!res.ok) {
             errBox.textContent = res.error;
             errBox.style.display = 'flex';
+            if (btn) { btn.disabled = false; btn.textContent = 'Masuk Sekarang'; }
             return;
         }
 

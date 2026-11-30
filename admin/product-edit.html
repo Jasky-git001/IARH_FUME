@@ -149,7 +149,7 @@
                 reader.readAsDataURL(file);
             };
 
-            document.getElementById('editProductForm').onsubmit = (e) => {
+            document.getElementById('editProductForm').onsubmit = async (e) => {
                 e.preventDefault();
                 const res = IarhStore.updateProduct(prod.id, {
                     nama_produk: document.getElementById('nama_produk').value,
@@ -173,6 +173,7 @@
                     return;
                 }
 
+                await IarhStore.waitForSync();
                 IarhStore.setFlash('success', `Perubahan produk "${res.product.nama_produk}" berhasil disimpan!`);
                 window.location.href = 'products.html';
             };

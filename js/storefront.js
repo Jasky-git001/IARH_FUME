@@ -928,7 +928,7 @@
         renderSummary();
 
         // Override placeOrder
-        global.placeOrder = function () {
+        global.placeOrder = async function () {
             const addr = (addrInput ? addrInput.value : '').trim();
             const phone = (phoneInput ? phoneInput.value : '').trim();
             const name = (nameInput ? nameInput.value : '').trim();
@@ -967,6 +967,8 @@
                 showToast(res.error, true);
                 return;
             }
+
+            await Store.waitForSync();
 
             if (res.isCOD) {
                 Store.setFlash('success', 'Pesanan COD berhasil dibuat dan sedang diproses toko.');
