@@ -23,11 +23,15 @@
     }
 
     function sbHeaders(extra = {}) {
-        return Object.assign({
+        const headers = {
             apikey: SUPABASE_CONFIG.anonKey,
-            Authorization: `Bearer ${SUPABASE_CONFIG.anonKey}`,
             'Content-Type': 'application/json'
-        }, extra);
+        };
+        // Legacy anon keys (eyJ...) are JWTs and use Bearer auth; new sb_publishable_ keys must only use apikey.
+        if (SUPABASE_CONFIG.anonKey && SUPABASE_CONFIG.anonKey.startsWith('eyJ')) {
+            headers.Authorization = `Bearer ${SUPABASE_CONFIG.anonKey}`;
+        }
+        return Object.assign(headers, extra);
     }
 
     async function sbFetch(table, query = '') {
@@ -41,11 +45,15 @@
     async function sbRequest(table, method, body = null, query = '', extraHeaders = {}) {
         if (!isSupabaseEnabled()) return;
         try {
-            await global.fetch(`${SUPABASE_CONFIG.url.replace(/\/$/, '')}/rest/v1/${table}${query}`, {
+            const res = await global.fetch(`${SUPABASE_CONFIG.url.replace(/\/$/, '')}/rest/v1/${table}${query}`, {
                 method,
                 headers: sbHeaders(extraHeaders),
                 body: body ? JSON.stringify(body) : undefined
             });
+            if (!res.ok) {
+                const msg = await res.text().catch(() => '');
+                console.warn(`[IARH Supabase ${method} ${table}] HTTP ${res.status}`, msg);
+            }
         } catch (err) {
             console.warn('[IARH Supabase Sync]', err.message);
         }
@@ -1716,7 +1724,7 @@
         async syncFromSupabase() {
             if (!isSupabaseEnabled()) return false;
             try {
-                const [categories, productsRaw, admins, users, orders, orderDetails, reviews] = await Promise.all([
+                const [categories, productsRaw, admins, users, ordersRaw, orderDetailsRaw, reviewsRaw] = await Promise.all([
                     sbFetch('categories', '?select=*&order=id.asc'),
                     sbFetch('products', '?select=*&order=id.asc'),
                     sbFetch('admins', '?select=*&order=id.asc'),
@@ -1747,22 +1755,52 @@
                     created_at: p.created_at || ''
                 }));
 
+                const orders = (ordersRaw || []).map(o => ({
+                    ...o,
+                    id: Number(o.id),
+                    user_id: Number(o.user_id),
+                    total_harga: Number(o.total_harga || 0),
+                    ongkir: Number(o.ongkir || 0),
+                    total_pembayaran: Number(o.total_pembayaran || 0)
+                }));
+                const orderDetails = (orderDetailsRaw || []).map(od => ({
+                    ...od,
+                    id: Number(od.id),
+                    order_id: Number(od.order_id),
+                    product_id: Number(od.product_id),
+                    jumlah: Number(od.jumlah || 0),
+                    harga: Number(od.harga || 0),
+                    harga_modal: Number(od.harga_modal || 0),
+                    subtotal: Number(od.subtotal || 0)
+                }));
+                const reviews = (reviewsRaw || []).map(r => ({
+                    ...r,
+                    id: Number(r.id),
+                    product_id: Number(r.product_id),
+                    user_id: Number(r.user_id),
+                    order_id: r.order_id ? Number(r.order_id) : null,
+                    rating: Number(r.rating || 0)
+                }));
+                const normUsers = (users || []).map(u => ({ ...u, id: Number(u.id) }));
+                const normAdmins = (admins || []).map(a => ({ ...a, id: Number(a.id) }));
+                const normCats = (categories || []).map(c => ({ ...c, id: Number(c.id) }));
+
                 const maxId = (arr) => arr && arr.length ? Math.max(...arr.map(x => Number(x.id) || 0)) + 1 : 1;
                 const local = loadDB();
                 const merged = {
-                    categories: categories || local.categories,
+                    categories: normCats.length ? normCats : local.categories,
                     products: products.length ? products : local.products,
-                    admins: admins && admins.length ? admins : local.admins,
-                    users: users || [],
+                    admins: normAdmins.length ? normAdmins : local.admins,
+                    users: normUsers,
                     carts: local.carts || [],
-                    orders: orders || [],
-                    order_details: orderDetails || [],
-                    reviews: reviews || [],
+                    orders,
+                    order_details: orderDetails,
+                    reviews,
                     nextId: {
-                        categories: maxId(categories),
+                        categories: maxId(normCats),
                         products: maxId(products),
-                        admins: maxId(admins),
-                        users: maxId(users),
+                        admins: maxId(normAdmins),
+                        users: maxId(normUsers),
                         carts: maxId(local.carts),
                         orders: maxId(orders),
                         order_details: maxId(orderDetails),

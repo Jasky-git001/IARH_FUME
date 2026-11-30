@@ -1078,6 +1078,12 @@
         enhanceInvoicePage();
     });
 
+    global.addEventListener('iarh:synced', () => {
+        enhanceNavbar();
+        enhanceHomeCollection();
+        enhanceStaticProductPage();
+    });
+
     global.IarhUI = {
         showToast,
         openConfirmModal,
