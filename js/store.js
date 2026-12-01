@@ -1566,14 +1566,32 @@
             return { ok: true, order };
         },
 
+        cancelUnpaidOrderByUser(orderId, userId) {
+            const db = loadDB();
+            const order = db.orders.find(o => o.id === Number(orderId) && o.user_id === Number(userId));
+            if (!order) return { ok: false, error: 'Pesanan tidak ditemukan.' };
+            const isCOD = (order.metode_pembayaran || '').toUpperCase().includes('COD');
+            if (isCOD || order.status_pembayaran !== 'Menunggu Pembayaran' || order.status_pesanan !== 'Menunggu Pembayaran') {
+                return { ok: false, error: 'Pesanan yang sudah dibayar atau sedang diproses hanya bisa diajukan pembatalan ke Admin.' };
+            }
+            order.status_pesanan = 'Dibatalkan';
+            order.status_pembayaran = 'Dibatalkan';
+            saveDB(db);
+            sbRequest('orders', 'PATCH', {
+                status_pesanan: 'Dibatalkan',
+                status_pembayaran: 'Dibatalkan'
+            }, `?id=eq.${order.id}`);
+            return { ok: true, order };
+        },
+
         requestCancelByUser(orderId, userId, alasan) {
             const cleanReason = String(alasan || '').trim();
             if (!cleanReason) return { ok: false, error: 'Harap tuliskan alasan pembatalan pesanan.' };
             const db = loadDB();
             const order = db.orders.find(o => o.id === Number(orderId) && o.user_id === Number(userId));
             if (!order) return { ok: false, error: 'Pesanan tidak ditemukan.' };
-            if (!['Menunggu Pembayaran', 'Diproses', 'Dikemas'].includes(order.status_pesanan)) {
-                return { ok: false, error: 'Pesanan hanya dapat diajukan pembatalan sebelum barang dikirim.' };
+            if (!['Diproses', 'Dikemas'].includes(order.status_pesanan)) {
+                return { ok: false, error: 'Pengajuan pembatalan hanya berlaku untuk pesanan yang sedang diproses/dikemas sebelum dikirim.' };
             }
             order.status_pesanan = 'Pembatalan Diajukan';
             order.alasan_pengembalian = cleanReason;

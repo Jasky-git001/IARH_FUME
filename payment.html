@@ -170,6 +170,12 @@
         return;
     }
 
+    if (order.status_pesanan === 'Dibatalkan' || ['Gagal', 'Kadaluarsa', 'Dibatalkan'].includes(order.status_pembayaran)) {
+        IarhStore.setFlash('error', 'Pesanan ini sudah dibatalkan atau kedaluwarsa.');
+        window.location.href = 'orders.html';
+        return;
+    }
+
     document.getElementById('payInvoice').textContent = order.invoice;
     document.getElementById('payOrderCode').textContent = `Order ID: ${order.invoice}`;
     document.getElementById('payTotal').textContent = IarhStore.formatRupiah(order.total_pembayaran);

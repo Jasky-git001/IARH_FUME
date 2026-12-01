@@ -77,13 +77,14 @@
             const isPaid = ord.status_pembayaran === 'Pembayaran Berhasil';
             let payBadgeClass = 'status-badge';
             if (isPaid) payBadgeClass = 'status-badge paid';
-            else if (ord.status_pembayaran === 'Gagal' || ord.status_pembayaran === 'Kadaluarsa') payBadgeClass = 'status-badge danger';
+            else if (['Gagal', 'Kadaluarsa', 'Dibatalkan'].includes(ord.status_pembayaran)) payBadgeClass = 'status-badge danger';
             const payBadge = `<span class="${payBadgeClass}">${IarhStore.escapeHtml(isPaid ? 'Lunas' : ord.status_pembayaran)}</span>`;
 
             let orderBadgeClass = 'status-badge';
             if (ord.status_pesanan === 'Selesai') orderBadgeClass += ' done';
             else if (ord.status_pesanan.includes('Pengembalian') || ord.status_pesanan.includes('Pembatalan') || ord.status_pesanan === 'Dibatalkan') orderBadgeClass += ' danger';
             else if (ord.status_pesanan === 'Dikirim') orderBadgeClass += ' info';
+            const orderStatusLabel = ord.status_pesanan === 'Dibatalkan' ? 'Pesanan Dibatalkan' : ord.status_pesanan;
 
             const itemsHtml = ord.items.map(it => {
                 const detailUrl = IarhStore.getProductDetailUrl({ id: it.product_id, page_url: it.page_url });
@@ -127,19 +128,40 @@
                 </div>
             ` : '';
 
-            const returnNote = (ord.alasan_pengembalian && (ord.status_pesanan.includes('Pengembalian') || ord.status_pesanan.includes('Pembatalan') || ord.status_pesanan === 'Dibatalkan')) ? `
-                <div style="margin:0 24px 20px;padding:14px 16px;background:#fef2f2;border:1px solid #fecaca;border-radius:4px;font-size:12px;color:#991b1b;">
-                    <strong>Status (${IarhStore.escapeHtml(ord.status_pesanan)}):</strong><br>
-                    Alasan Anda: "${IarhStore.escapeHtml(ord.alasan_pengembalian)}"
-                </div>
-            ` : '';
+            let returnNote = '';
+            if (ord.status_pesanan === 'Dibatalkan') {
+                const detailMsg = ord.alasan_pengembalian
+                    ? `Alasan Anda: "${IarhStore.escapeHtml(ord.alasan_pengembalian)}"`
+                    : (ord.status_pembayaran === 'Kadaluarsa'
+                        ? 'Batas waktu pembayaran berakhir sehingga pesanan otomatis dibatalkan.'
+                        : (ord.status_pembayaran === 'Gagal'
+                            ? 'Pembayaran gagal sehingga pesanan dibatalkan.'
+                            : 'Pesanan dibatalkan sebelum pembayaran diselesaikan.'));
+                returnNote = `
+                    <div style="margin:0 24px 20px;padding:14px 16px;background:#fef2f2;border:1px solid #fecaca;border-radius:4px;font-size:12px;color:#991b1b;">
+                        <strong>Pesanan Dibatalkan</strong><br>
+                        ${detailMsg}
+                    </div>
+                `;
+            } else if (ord.alasan_pengembalian && (ord.status_pesanan.includes('Pengembalian') || ord.status_pesanan.includes('Pembatalan'))) {
+                returnNote = `
+                    <div style="margin:0 24px 20px;padding:14px 16px;background:#fef2f2;border:1px solid #fecaca;border-radius:4px;font-size:12px;color:#991b1b;">
+                        <strong>Status (${IarhStore.escapeHtml(ord.status_pesanan)}):</strong><br>
+                        Alasan Anda: "${IarhStore.escapeHtml(ord.alasan_pengembalian)}"
+                    </div>
+                `;
+            }
 
-            const canCancel = ['Menunggu Pembayaran', 'Diproses', 'Dikemas'].includes(ord.status_pesanan) && !['Gagal', 'Kadaluarsa'].includes(ord.status_pembayaran);
-            const cancelBtn = canCancel
-                ? `<button type="button" class="btn-outline" data-cancel="${ord.id}" data-inv="${IarhStore.escapeHtml(ord.invoice)}" style="border-color:#b91c1c;color:#b91c1c;">Ajukan Pembatalan</button>`
-                : '';
+            const isCOD = (ord.metode_pembayaran || '').toUpperCase().includes('COD');
+            const canCancelDirect = !isCOD && ord.status_pesanan === 'Menunggu Pembayaran' && ord.status_pembayaran === 'Menunggu Pembayaran';
+            const canRequestCancel = ['Diproses', 'Dikemas'].includes(ord.status_pesanan) && !['Gagal', 'Kadaluarsa', 'Dibatalkan'].includes(ord.status_pembayaran);
+            const cancelBtn = canCancelDirect
+                ? `<button type="button" class="btn-outline" data-cancel-direct="${ord.id}" data-inv="${IarhStore.escapeHtml(ord.invoice)}" style="border-color:#b91c1c;color:#b91c1c;">Batalkan Pesanan</button>`
+                : (canRequestCancel
+                    ? `<button type="button" class="btn-outline" data-cancel="${ord.id}" data-inv="${IarhStore.escapeHtml(ord.invoice)}" style="border-color:#b91c1c;color:#b91c1c;">Ajukan Pembatalan</button>`
+                    : '');
 
-            const canPay = !isPaid && !ord.metode_pembayaran.toUpperCase().includes('COD') && !['Dibatalkan', 'Pembatalan Diajukan'].includes(ord.status_pesanan) && !['Gagal', 'Kadaluarsa'].includes(ord.status_pembayaran);
+            const canPay = !isPaid && !isCOD && !['Dibatalkan', 'Pembatalan Diajukan'].includes(ord.status_pesanan) && !['Gagal', 'Kadaluarsa', 'Dibatalkan'].includes(ord.status_pembayaran);
             const footBtn = canPay
                 ? `<a href="payment.html?order_id=${ord.id}" class="btn-solid-sm">Bayar Sekarang</a>`
                 : `<a href="invoice.html?order_id=${ord.id}" target="_blank" class="btn-outline">Download Invoice</a>`;
@@ -154,7 +176,7 @@
                         </div>
                         <div style="display:flex;gap:8px;flex-wrap:wrap;">
                             ${payBadge}
-                            <span class="${orderBadgeClass}">${IarhStore.escapeHtml(ord.status_pesanan)}</span>
+                            <span class="${orderBadgeClass}">${IarhStore.escapeHtml(orderStatusLabel)}</span>
                         </div>
                     </div>
                     <div class="order-card-body">${itemsHtml}</div>
@@ -203,6 +225,24 @@
                 const res = IarhStore.requestReturnByUser(id, user.id, reason);
                 if (!res.ok) return IarhUI.showToast(res.error, true);
                 IarhUI.showToast(`Pengajuan pengembalian untuk ${inv} telah dikirim ke Admin.`);
+                renderOrders();
+            };
+        });
+
+        host.querySelectorAll('[data-cancel-direct]').forEach(btn => {
+            btn.onclick = async () => {
+                const id = Number(btn.getAttribute('data-cancel-direct'));
+                const inv = btn.getAttribute('data-inv');
+                const ok = await IarhUI.openConfirmModal({
+                    title: 'Batalkan Pesanan?',
+                    message: `Pesanan ${inv} belum dibayar dan akan langsung dibatalkan. Lanjutkan?`,
+                    confirmText: 'Ya, Batalkan Pesanan'
+                });
+                if (!ok) return;
+                const res = IarhStore.cancelUnpaidOrderByUser(id, user.id);
+                if (!res.ok) return IarhUI.showToast(res.error, true);
+                await IarhStore.waitForSync();
+                IarhUI.showToast(`Pesanan ${inv} berhasil dibatalkan.`);
                 renderOrders();
             };
         });

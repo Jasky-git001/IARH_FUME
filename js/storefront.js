@@ -1089,6 +1089,7 @@
             if (order.status_pembayaran === 'Pembayaran Berhasil') statusStrong.textContent = 'PAID';
             else if (order.status_pembayaran === 'Gagal') statusStrong.textContent = 'FAILED';
             else if (order.status_pembayaran === 'Kadaluarsa') statusStrong.textContent = 'EXPIRED';
+            else if (order.status_pembayaran === 'Dibatalkan' || order.status_pesanan === 'Dibatalkan') statusStrong.textContent = 'CANCELLED';
             else statusStrong.textContent = 'UNPAID';
         }
 
