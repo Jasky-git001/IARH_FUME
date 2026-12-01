@@ -928,14 +928,14 @@
         if (addrInput && !addrInput.value) addrInput.value = user.alamat;
 
         const COURIERS = [
-            { name: 'Pos Indonesia — Kilat Khusus', eta: '3–4 hari', cost: 12000 },
-            { name: 'SiCepat — REG', eta: '2–3 hari', cost: 14000 },
-            { name: 'JNE — REG', eta: '2–3 hari', cost: 15000, default: true },
-            { name: 'J&T Express — EZ', eta: '2–3 hari', cost: 16000 },
-            { name: 'AnterAja — Next Day', eta: '1 hari', cost: 24000 },
-            { name: 'SiCepat — BEST', eta: '1 hari', cost: 25000 },
-            { name: 'JNE — YES', eta: '1 hari', cost: 28000 },
-            { name: 'GoSend / GrabExpress — Instant', eta: 'Hari ini', cost: 35000 }
+            { name: 'Pos Indonesia', eta: '3-4 hari', cost: 12000 },
+            { name: 'SiCepat', eta: '2-3 hari', cost: 14000 },
+            { name: 'JNE', eta: '2-3 hari', cost: 15000, default: true },
+            { name: 'J&T Express', eta: '2-3 hari', cost: 16000 },
+            { name: 'AnterAja', eta: '1 hari', cost: 24000 },
+            { name: 'SiCepat', eta: '1 hari', cost: 25000 },
+            { name: 'JNE', eta: '1 hari', cost: 28000 },
+            { name: 'GoSend / GrabExpress', eta: 'Hari ini', cost: 35000 }
         ];
 
         // Add optional order note & Indonesian couriers shipping selector cleanly inside left checkout box

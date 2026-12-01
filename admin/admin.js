@@ -91,8 +91,7 @@
                     </main>
 
                     <footer class="admin-footer">
-                        <span>© 2026 IARH FUMÉ — Fragrance Management System</span>
-                        <span>Pure HTML / CSS / JS Edition</span>
+                        <span>© 2026 IARH FUMÉ</span>
                     </footer>
                 </div>
             </div>
