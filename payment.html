@@ -49,49 +49,90 @@
             </div>
 
             <div class="payment-body">
-                <div style="padding:14px 16px;background:#fafafa;border:1px solid rgba(0,0,0,0.12);border-radius:4px;font-size:12px;line-height:1.6;color:#444;margin-bottom:24px;">
-                    <strong>Mode Simulasi Transaksi (Sandbox):</strong> Tidak ada saldo sungguhan yang didebit. Pilih saluran pembayaran di bawah lalu klik tombol konfirmasi pembayaran untuk memverifikasi pesanan secara otomatis.
+                <div style="margin-bottom:22px;">
+                    <label style="display:block;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#444;margin-bottom:10px;font-weight:600;">Mode Pembayaran</label>
+                    <div class="payment-grid">
+                        <label class="payment-option">
+                            <input type="radio" name="pay_mode" value="online" id="modeOnlineRadio">
+                            <div class="payment-card">
+                                <div>
+                                    <span style="display:block;">Midtrans Snap (Online)</span>
+                                    <small style="color:#777;font-size:11px;">Live Sandbox API via Vercel</small>
+                                </div>
+                            </div>
+                        </label>
+                        <label class="payment-option">
+                            <input type="radio" name="pay_mode" value="offline" id="modeOfflineRadio" checked>
+                            <div class="payment-card">
+                                <div>
+                                    <span style="display:block;">Simulasi Lokal (Offline)</span>
+                                    <small style="color:#777;font-size:11px;">Berjalan tanpa server / lokal</small>
+                                </div>
+                            </div>
+                        </label>
+                    </div>
                 </div>
 
-                <label style="display:block;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#444;margin-bottom:12px;font-weight:600;">Pilih Saluran Pembayaran</label>
-                <div class="payment-grid">
-                    <label class="payment-option">
-                        <input type="radio" name="pay_channel" value="QRIS (Midtrans Sandbox)" checked data-box="qris">
-                        <div class="payment-card">
-                            <img src="https://upload.wikimedia.org/wikipedia/commons/a/a2/Logo_QRIS.svg" alt="QRIS">
-                            <span>QRIS / E-Wallet</span>
-                        </div>
-                    </label>
-                    <label class="payment-option">
-                        <input type="radio" name="pay_channel" value="Bank Transfer (BCA)" data-box="bca">
-                        <div class="payment-card">
-                            <img src="bank/BCA.webp" alt="BCA">
-                            <span>BCA Virtual Account</span>
-                        </div>
-                    </label>
-                    <label class="payment-option">
-                        <input type="radio" name="pay_channel" value="Bank Transfer (Mandiri)" data-box="mandiri">
-                        <div class="payment-card">
-                            <img src="bank/Mandiri.webp" alt="Mandiri">
-                            <span>Mandiri Bill Payment</span>
-                        </div>
-                    </label>
-                    <label class="payment-option">
-                        <input type="radio" name="pay_channel" value="Bank Transfer (BRI)" data-box="bri">
-                        <div class="payment-card">
-                            <img src="bank/BRI.png" alt="BRI">
-                            <span>BRI Virtual Account</span>
-                        </div>
-                    </label>
+                <!-- ONLINE MIDTRANS SNAP PANEL -->
+                <div id="onlineMidtransPanel" style="display:none;">
+                    <div style="padding:16px 18px;background:#fafafa;border:1px solid rgba(0,0,0,0.14);border-radius:4px;font-size:12px;line-height:1.65;color:#333;margin-bottom:18px;">
+                        <strong>Midtrans Snap Sandbox (Online):</strong> Membuka pop-up resmi Midtrans Sandbox menggunakan <code>MIDTRANS_SERVER_KEY</code> &amp; <code>MIDTRANS_CLIENT_KEY</code> yang terpasang di Environment Variables Vercel.
+                    </div>
+                    <div id="onlineStatusMsg" class="iarh-flash error" style="display:none;margin:0 0 16px;"></div>
+                    <button type="button" id="payWithSnapBtn" class="btn-full">
+                        Bayar Sekarang via Midtrans Snap (Online)
+                    </button>
                 </div>
 
-                <div id="channelDetailBox" class="payment-details-box" style="display:block;"></div>
+                <!-- OFFLINE LOCAL SIMULATOR PANEL -->
+                <div id="offlineSimulatorPanel">
+                    <div style="padding:14px 16px;background:#fafafa;border:1px solid rgba(0,0,0,0.12);border-radius:4px;font-size:12px;line-height:1.6;color:#444;margin-bottom:20px;">
+                        <strong>Mode Simulasi Lokal (Offline):</strong> Cocok untuk pengujian di localhost/offline tanpa perlu koneksi ke API server Midtrans. Tidak ada saldo sungguhan yang didebit.
+                    </div>
 
-                <button type="button" id="confirmPayBtn" class="btn-full" style="margin-top:10px;">
-                    Lanjutkan &amp; Simulasikan Pembayaran Berhasil
-                </button>
+                    <label style="display:block;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#444;margin-bottom:12px;font-weight:600;">Pilih Saluran Pembayaran</label>
+                    <div class="payment-grid">
+                        <label class="payment-option">
+                            <input type="radio" name="pay_channel" value="QRIS (Midtrans Sandbox)" checked data-box="qris">
+                            <div class="payment-card">
+                                <img src="https://upload.wikimedia.org/wikipedia/commons/a/a2/Logo_QRIS.svg" alt="QRIS">
+                                <span>QRIS / E-Wallet</span>
+                            </div>
+                        </label>
+                        <label class="payment-option">
+                            <input type="radio" name="pay_channel" value="Bank Transfer (BCA)" data-box="bca">
+                            <div class="payment-card">
+                                <img src="bank/BCA.webp" alt="BCA">
+                                <span>BCA Virtual Account</span>
+                            </div>
+                        </label>
+                        <label class="payment-option">
+                            <input type="radio" name="pay_channel" value="Bank Transfer (Mandiri)" data-box="mandiri">
+                            <div class="payment-card">
+                                <img src="bank/Mandiri.webp" alt="Mandiri">
+                                <span>Mandiri Bill Payment</span>
+                            </div>
+                        </label>
+                        <label class="payment-option">
+                            <input type="radio" name="pay_channel" value="Bank Transfer (BRI)" data-box="bri">
+                            <div class="payment-card">
+                                <img src="bank/BRI.png" alt="BRI">
+                                <span>BRI Virtual Account</span>
+                            </div>
+                        </label>
+                    </div>
 
-                <div style="text-align:center;margin-top:16px;">
+                    <div id="channelDetailBox" class="payment-details-box" style="display:block;"></div>
+
+                    <button type="button" id="confirmPayBtn" class="btn-full" style="margin-top:10px;">
+                        Simulasikan Pembayaran Berhasil
+                    </button>
+                    <button type="button" id="failPayBtn" class="btn-outline" style="width:100%;margin-top:10px;border-color:#b91c1c;color:#b91c1c;">
+                        Simulasikan Pembayaran Gagal
+                    </button>
+                </div>
+
+                <div style="text-align:center;margin-top:18px;">
                     <a href="orders.html" style="font-size:12px;color:#666;text-decoration:underline;">Bayar Nanti (Kembali ke Riwayat Pesanan)</a>
                 </div>
             </div>
@@ -182,6 +223,129 @@
         await IarhStore.waitForSync();
         IarhStore.setFlash('success', `Pembayaran sebesar ${IarhStore.formatRupiah(order.total_pembayaran)} berhasil diverifikasi!`);
         window.location.href = `order-success.html?order_id=${order.id}`;
+    };
+
+    document.getElementById('failPayBtn').onclick = async () => {
+        const res = IarhStore.failPayment(order.id, 'Gagal');
+        if (!res.ok) {
+            IarhUI.showToast(res.error, true);
+            return;
+        }
+        await IarhStore.waitForSync();
+        IarhStore.setFlash('error', `Pembayaran untuk ${order.invoice} gagal diproses.`);
+        window.location.href = 'orders.html';
+    };
+
+    // Toggle Online vs Offline Midtrans mode
+    const onlinePanel = document.getElementById('onlineMidtransPanel');
+    const offlinePanel = document.getElementById('offlineSimulatorPanel');
+    const modeOnlineRadio = document.getElementById('modeOnlineRadio');
+    const modeOfflineRadio = document.getElementById('modeOfflineRadio');
+    const onlineErr = document.getElementById('onlineStatusMsg');
+
+    function syncPayMode() {
+        const isOnline = modeOnlineRadio.checked;
+        onlinePanel.style.display = isOnline ? 'block' : 'none';
+        offlinePanel.style.display = isOnline ? 'none' : 'block';
+    }
+    modeOnlineRadio.addEventListener('change', syncPayMode);
+    modeOfflineRadio.addEventListener('change', syncPayMode);
+
+    // Auto-select Online mode if Vercel /api/midtrans-token reports Midtrans keys are configured
+    fetch('/api/midtrans-token')
+        .then(r => r.ok ? r.json() : null)
+        .then(data => {
+            if (data && data.configured) {
+                modeOnlineRadio.checked = true;
+                syncPayMode();
+            }
+        })
+        .catch(() => { /* stay in offline mode */ });
+
+    function loadMidtransSnapScript(clientKey) {
+        return new Promise((resolve, reject) => {
+            if (window.snap) return resolve(window.snap);
+            const script = document.createElement('script');
+            script.src = 'https://app.sandbox.midtrans.com/snap/snap.js';
+            script.setAttribute('data-client-key', clientKey);
+            script.onload = () => resolve(window.snap);
+            script.onerror = () => reject(new Error('Gagal memuat Midtrans Snap.js'));
+            document.head.appendChild(script);
+        });
+    }
+
+    document.getElementById('payWithSnapBtn').onclick = async () => {
+        const btn = document.getElementById('payWithSnapBtn');
+        onlineErr.style.display = 'none';
+        btn.disabled = true;
+        btn.textContent = 'Menghubungkan Midtrans...';
+
+        try {
+            const resp = await fetch('/api/midtrans-token', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    orderId: order.id,
+                    invoice: order.invoice,
+                    grossAmount: order.total_pembayaran,
+                    customer: {
+                        nama: user.nama,
+                        email: user.email,
+                        phone: user.no_hp
+                    },
+                    items: [
+                        ...order.items.map(it => ({
+                            id: String(it.product_id),
+                            price: it.harga,
+                            quantity: it.jumlah,
+                            name: it.nama_produk
+                        })),
+                        ...(order.ongkir > 0 ? [{
+                            id: 'SHIPPING',
+                            price: order.ongkir,
+                            quantity: 1,
+                            name: `Ongkir (${order.kurir || 'Reguler'})`
+                        }] : [])
+                    ]
+                })
+            });
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok || !data.token) {
+                throw new Error(data.message || 'Endpoint /api/midtrans-token belum aktif atau Server Key belum diatur. Gunakan Mode Simulasi Lokal (Offline).');
+            }
+
+            await loadMidtransSnapScript(data.clientKey);
+            window.snap.pay(data.token, {
+                onSuccess: async function (result) {
+                    const ch = `Midtrans Snap (${result.payment_type || 'Online'})`;
+                    IarhStore.simulatePayment(order.id, ch, result.transaction_id || data.midtransOrderId);
+                    await IarhStore.waitForSync();
+                    IarhStore.setFlash('success', `Pembayaran Midtrans sebesar ${IarhStore.formatRupiah(order.total_pembayaran)} berhasil!`);
+                    window.location.href = `order-success.html?order_id=${order.id}`;
+                },
+                onPending: function () {
+                    IarhUI.showToast('Pembayaran menunggu penyelesaian di Midtrans.');
+                    btn.disabled = false;
+                    btn.textContent = 'Bayar Sekarang via Midtrans Snap (Online)';
+                },
+                onError: async function () {
+                    IarhStore.failPayment(order.id, 'Gagal');
+                    await IarhStore.waitForSync();
+                    IarhUI.showToast('Pembayaran Midtrans gagal.', true);
+                    btn.disabled = false;
+                    btn.textContent = 'Bayar Sekarang via Midtrans Snap (Online)';
+                },
+                onClose: function () {
+                    btn.disabled = false;
+                    btn.textContent = 'Bayar Sekarang via Midtrans Snap (Online)';
+                }
+            });
+        } catch (err) {
+            onlineErr.textContent = err.message;
+            onlineErr.style.display = 'flex';
+            btn.disabled = false;
+            btn.textContent = 'Bayar Sekarang via Midtrans Snap (Online)';
+        }
     };
 })();
 </script>

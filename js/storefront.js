@@ -614,8 +614,8 @@
         enhanceStaticProductPageMeta(prod);
 
         const info = detailSection.querySelector('.product-info');
-        const oldBtn = info ? info.querySelector('.product-btn') : null;
-        if (info && oldBtn) {
+        const targetEl = info ? (info.querySelector('.detail-purchase-box') || info.querySelector('.product-btn')) : null;
+        if (info && targetEl) {
             const purchaseWrap = document.createElement('div');
             purchaseWrap.className = 'detail-purchase-box';
 
@@ -653,7 +653,7 @@
                 `;
             }
 
-            oldBtn.replaceWith(purchaseWrap);
+            targetEl.replaceWith(purchaseWrap);
 
             if (!Store.isAdminLoggedIn() && prod.stok > 0) {
                 let qty = 1;
@@ -708,14 +708,23 @@
         const checkoutBtn = document.getElementById('checkoutBtn');
         const container = document.querySelector('.cart-container');
 
-        // Add subtle top action bar (Clear Cart + Continue Shopping) if not present
+        // Track selected cart item IDs (default: all checked)
+        let selectedIds = null;
+
+        // Add subtle top action bar (Select All + Continue Shopping + Clear Cart)
         let topBar = document.getElementById('cartTopActions');
         if (!topBar && container) {
             topBar = document.createElement('div');
             topBar.id = 'cartTopActions';
-            topBar.style.cssText = 'display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;flex-wrap:wrap;gap:10px;';
+            topBar.style.cssText = 'display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;flex-wrap:wrap;gap:12px;';
             topBar.innerHTML = `
-                <a href="products.html" style="font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#111;text-decoration:underline;">← Lanjut Belanja</a>
+                <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
+                    <label class="cart-select-all-label">
+                        <input type="checkbox" id="cartSelectAll" checked>
+                        <span>Pilih Semua</span>
+                    </label>
+                    <a href="products.html" style="font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#111;text-decoration:underline;">← Lanjut Belanja</a>
+                </div>
                 <button type="button" id="clearCartBtn" class="btn-outline" style="padding:8px 14px;font-size:11px;">Kosongkan Keranjang</button>
             `;
             container.insertBefore(topBar, cartItemsContainer);
@@ -727,9 +736,28 @@
                 });
                 if (ok) {
                     Store.clearCart();
+                    selectedIds = new Set();
                     render();
                 }
             };
+        }
+
+        const summaryLabel = cartSummary ? cartSummary.querySelector('span:first-child') : null;
+
+        function updateTotals(items) {
+            const chosen = items.filter(it => selectedIds.has(it.cart_id));
+            const total = chosen.reduce((s, it) => s + it.harga_jual * it.jumlah, 0);
+            cartTotal.textContent = Store.formatRupiah(total);
+            if (summaryLabel) {
+                summaryLabel.textContent = `Total (${chosen.length} item dipilih)`;
+            }
+            const selectAllEl = document.getElementById('cartSelectAll');
+            if (selectAllEl) {
+                selectAllEl.checked = items.length > 0 && chosen.length === items.length;
+            }
+            if (checkoutBtn) {
+                checkoutBtn.textContent = chosen.length > 0 ? `Checkout (${chosen.length})` : 'Pilih Produk';
+            }
         }
 
         function render() {
@@ -746,18 +774,27 @@
                 return;
             }
 
+            if (selectedIds === null) {
+                selectedIds = new Set(items.map(it => it.cart_id));
+            } else {
+                const validIds = new Set(items.map(it => it.cart_id));
+                selectedIds = new Set([...selectedIds].filter(id => validIds.has(id)));
+            }
+
             if (topBar) topBar.style.display = 'flex';
             emptyMessage.style.display = 'none';
             cartSummary.style.display = 'flex';
             checkoutBtn.style.display = 'block';
 
-            let total = 0;
             items.forEach(item => {
-                total += item.harga_jual * item.jumlah;
+                const isChecked = selectedIds.has(item.cart_id);
                 const div = document.createElement('div');
                 div.className = 'cart-item';
                 const detailUrl = Store.getProductDetailUrl({ id: item.product_id, page_url: item.page_url });
                 div.innerHTML = `
+                    <label class="cart-check-wrap" title="Pilih item untuk checkout">
+                        <input type="checkbox" class="cart-item-check" data-id="${item.cart_id}" ${isChecked ? 'checked' : ''}>
+                    </label>
                     <img src="${Store.escapeHtml(item.foto)}" alt="${Store.escapeHtml(item.nama_produk)}">
                     <div class="item-info">
                         <h3><a href="${Store.escapeHtml(detailUrl)}" style="color:inherit;text-decoration:none;">${Store.escapeHtml(item.nama_produk)}</a></h3>
@@ -773,8 +810,32 @@
                 cartItemsContainer.appendChild(div);
             });
 
-            cartTotal.textContent = Store.formatRupiah(total);
+            updateTotals(items);
             updateCartBadge();
+
+            const selectAllEl = document.getElementById('cartSelectAll');
+            if (selectAllEl) {
+                selectAllEl.onchange = () => {
+                    if (selectAllEl.checked) {
+                        selectedIds = new Set(items.map(it => it.cart_id));
+                    } else {
+                        selectedIds = new Set();
+                    }
+                    cartItemsContainer.querySelectorAll('.cart-item-check').forEach(cb => {
+                        cb.checked = selectAllEl.checked;
+                    });
+                    updateTotals(items);
+                };
+            }
+
+            cartItemsContainer.querySelectorAll('.cart-item-check').forEach(cb => {
+                cb.onchange = () => {
+                    const id = Number(cb.getAttribute('data-id'));
+                    if (cb.checked) selectedIds.add(id);
+                    else selectedIds.delete(id);
+                    updateTotals(items);
+                };
+            });
 
             cartItemsContainer.querySelectorAll('button[data-act]').forEach(btn => {
                 btn.onclick = async () => {
@@ -796,6 +857,7 @@
                         });
                         if (ok) {
                             Store.removeCartItem(id);
+                            selectedIds.delete(id);
                             render();
                         }
                     }
@@ -804,7 +866,13 @@
         }
 
         global.goToCheckout = function () {
-            window.location.href = 'checkout.html';
+            const ids = selectedIds ? Array.from(selectedIds) : [];
+            if (ids.length === 0) {
+                showToast('Harap pilih minimal 1 parfum untuk di-checkout!', true);
+                return;
+            }
+            Store.setSelectedCartIds(ids);
+            window.location.href = 'checkout.html?mode=cart_selected';
         };
 
         render();
@@ -839,12 +907,12 @@
             const bn = Store.getBuyNowItem();
             if (bn) items = [bn];
         } else {
-            items = Store.getCartItems(user.id);
+            items = Store.getSelectedCartItems(user.id);
         }
 
         if (items.length === 0) {
-            Store.setFlash('warning', 'Tidak ada produk untuk di-checkout.');
-            window.location.href = 'products.html';
+            Store.setFlash('warning', 'Tidak ada produk terpilih untuk di-checkout.');
+            window.location.href = 'cart.html';
             return;
         }
 
@@ -859,7 +927,18 @@
         if (phoneInput && !phoneInput.value) phoneInput.value = user.no_hp;
         if (addrInput && !addrInput.value) addrInput.value = user.alamat;
 
-        // Add optional order note & shipping options cleanly inside left checkout box
+        const COURIERS = [
+            { name: 'Pos Indonesia — Kilat Khusus', eta: '3–4 hari', cost: 12000 },
+            { name: 'SiCepat — REG', eta: '2–3 hari', cost: 14000 },
+            { name: 'JNE — REG', eta: '2–3 hari', cost: 15000, default: true },
+            { name: 'J&T Express — EZ', eta: '2–3 hari', cost: 16000 },
+            { name: 'AnterAja — Next Day', eta: '1 hari', cost: 24000 },
+            { name: 'SiCepat — BEST', eta: '1 hari', cost: 25000 },
+            { name: 'JNE — YES', eta: '1 hari', cost: 28000 },
+            { name: 'GoSend / GrabExpress — Instant', eta: 'Hari ini', cost: 35000 }
+        ];
+
+        // Add optional order note & Indonesian couriers shipping selector cleanly inside left checkout box
         if (addrInput && !document.getElementById('inputNote')) {
             const noteInput = document.createElement('input');
             noteInput.type = 'text';
@@ -870,33 +949,17 @@
             const shipWrap = document.createElement('div');
             shipWrap.style.marginTop = '12px';
             shipWrap.innerHTML = `
-                <h2 style="margin-top: 20px;">Shipping Option</h2>
-                <div class="payment-grid">
-                    <label class="payment-option">
-                        <input type="radio" name="shipping_opt" value="15000" checked>
-                        <div class="payment-card">
-                            <div>
-                                <span style="display:block;">Reguler (2-3 Hari)</span>
-                                <small style="color:#777;font-size:11px;">Rp 15.000</small>
-                            </div>
-                        </div>
-                    </label>
-                    <label class="payment-option">
-                        <input type="radio" name="shipping_opt" value="25000">
-                        <div class="payment-card">
-                            <div>
-                                <span style="display:block;">Express Next Day</span>
-                                <small style="color:#777;font-size:11px;">Rp 25.000</small>
-                            </div>
-                        </div>
-                    </label>
-                </div>
+                <h2 style="margin-top: 20px;">Kurir &amp; Pengiriman</h2>
+                <select id="courierSelect" class="form-control" style="margin-bottom: 16px;">
+                    ${COURIERS.map((c, idx) => `<option value="${idx}" ${c.default ? 'selected' : ''}>${c.name} (${c.eta}) — ${Store.formatRupiah(c.cost)}</option>`).join('')}
+                </select>
             `;
             noteInput.insertAdjacentElement('afterend', shipWrap);
         }
 
         const subtotal = items.reduce((s, it) => s + it.harga_jual * it.jumlah, 0);
-        let currentOngkir = 15000;
+        const courierSelect = document.getElementById('courierSelect');
+        let selectedCourier = COURIERS.find(c => c.default) || COURIERS[0];
 
         function renderSummary() {
             itemsBox.innerHTML = '';
@@ -913,18 +976,18 @@
             shipRow.className = 'summary-item';
             shipRow.style.borderTop = '1px solid #eee';
             shipRow.style.paddingTop = '10px';
-            shipRow.innerHTML = `<span>Shipping</span><span>${Store.formatRupiah(currentOngkir)}</span>`;
+            shipRow.innerHTML = `<span>Ongkir (${Store.escapeHtml(selectedCourier.name)})</span><span>${Store.formatRupiah(selectedCourier.cost)}</span>`;
             itemsBox.appendChild(shipRow);
 
-            totalBox.textContent = Store.formatRupiah(subtotal + currentOngkir);
+            totalBox.textContent = Store.formatRupiah(subtotal + selectedCourier.cost);
         }
 
-        document.querySelectorAll('input[name="shipping_opt"]').forEach(r => {
-            r.addEventListener('change', () => {
-                currentOngkir = Number(r.value);
+        if (courierSelect) {
+            courierSelect.addEventListener('change', () => {
+                selectedCourier = COURIERS[Number(courierSelect.value)] || COURIERS[0];
                 renderSummary();
             });
-        });
+        }
         renderSummary();
 
         // Override placeOrder
@@ -959,7 +1022,8 @@
                 mode,
                 alamat_pengiriman: addr,
                 catatan: note,
-                ongkir: currentOngkir,
+                ongkir: selectedCourier.cost,
+                kurir: `${selectedCourier.name} (${selectedCourier.eta})`,
                 metode_pembayaran: finalMethod
             });
 
@@ -980,7 +1044,7 @@
     }
 
     // Enhance invoice.html (reads ?order_id=... and displays full order details)
-    function enhanceInvoicePage() {
+    async function enhanceInvoicePage() {
         const invContent = document.getElementById('invoice-content');
         if (!invContent) return;
 
@@ -996,7 +1060,12 @@
             return;
         }
 
-        const order = Store.getOrderById(orderId);
+        let order = Store.getOrderById(orderId);
+        if (!order && Store.isSupabaseEnabled()) {
+            await Store.syncFromSupabase();
+            order = Store.getOrderById(orderId);
+        }
+
         if (!order) {
             alert('Pesanan tidak ditemukan.');
             window.location.href = isAdmin ? 'admin/orders.html' : 'orders.html';
@@ -1017,7 +1086,10 @@
 
         const statusStrong = document.querySelector('.details-col.text-right p strong');
         if (statusStrong) {
-            statusStrong.textContent = order.status_pembayaran === 'Pembayaran Berhasil' ? 'PAID' : 'UNPAID';
+            if (order.status_pembayaran === 'Pembayaran Berhasil') statusStrong.textContent = 'PAID';
+            else if (order.status_pembayaran === 'Gagal') statusStrong.textContent = 'FAILED';
+            else if (order.status_pembayaran === 'Kadaluarsa') statusStrong.textContent = 'EXPIRED';
+            else statusStrong.textContent = 'UNPAID';
         }
 
         // Update back button to appropriate destination
@@ -1041,20 +1113,30 @@
         });
 
         document.getElementById('invSubtotal').textContent = Store.formatRupiah(order.total_harga);
+        const shipLabel = document.querySelector('.total-box .total-row:nth-child(2) span:first-child');
+        if (shipLabel) shipLabel.textContent = `Shipping (${order.kurir || 'Reguler'})`;
         const shipSpan = document.querySelector('.total-box .total-row:nth-child(2) span:last-child');
         if (shipSpan) shipSpan.textContent = Store.formatRupiah(order.ongkir);
         document.getElementById('invTotal').textContent = Store.formatRupiah(order.total_pembayaran);
 
         // Update PDF & WhatsApp functions to use current order
-        global.downloadPDF = function () {
-            const opt = {
-                margin: 0.5,
-                filename: `Invoice_IARH_FUME_${order.invoice}.pdf`,
-                image: { type: 'jpeg', quality: 0.98 },
-                html2canvas: { scale: 2 },
-                jsPDF: { unit: 'in', format: 'a4', orientation: 'portrait' }
-            };
-            html2pdf().set(opt).from(invContent).save();
+        global.downloadPDF = async function () {
+            if (typeof html2pdf === 'undefined') {
+                window.print();
+                return;
+            }
+            try {
+                const opt = {
+                    margin: 0.4,
+                    filename: `Invoice_IARH_FUME_${order.invoice}.pdf`,
+                    image: { type: 'jpeg', quality: 0.98 },
+                    html2canvas: { scale: 2, useCORS: true },
+                    jsPDF: { unit: 'in', format: 'a4', orientation: 'portrait' }
+                };
+                await html2pdf().set(opt).from(invContent).save();
+            } catch (err) {
+                window.print();
+            }
         };
 
         global.sendToWhatsApp = function () {
@@ -1062,6 +1144,7 @@
             let text = `Halo IARH FUMÉ, saya ingin konfirmasi pesanan:\n\n`;
             text += `*Order ID:* ${order.invoice}\n`;
             text += `*Nama:* ${order.user_nama}\n`;
+            text += `*Kurir:* ${order.kurir || 'Reguler'}\n`;
             text += `*Metode:* ${order.metode_pembayaran}\n`;
             text += `*Total Pembayaran:* ${Store.formatRupiah(order.total_pembayaran)}\n\n`;
             text += `Terima kasih.`;

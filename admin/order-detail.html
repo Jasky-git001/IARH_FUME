@@ -35,16 +35,11 @@
                         <select id="status_pesanan" class="adm-select"></select>
                     </div>
                     <div class="adm-form-group" style="margin-bottom:0;">
-                        <label for="status_pembayaran">Status Pembayaran</label>
-                        <select id="status_pembayaran" class="adm-select">
-                            <option value="Menunggu Pembayaran">Menunggu Pembayaran</option>
-                            <option value="Pembayaran Berhasil">Pembayaran Berhasil</option>
-                            <option value="Gagal">Gagal</option>
-                            <option value="Kadaluarsa">Kadaluarsa</option>
-                        </select>
+                        <label>Status Pembayaran (Otomatis oleh Sistem)</label>
+                        <div id="statusPembayaranReadonly" class="adm-input" style="background:#fafafa;color:#111;font-weight:600;">-</div>
                     </div>
                     <div>
-                        <button type="submit" class="btn-adm" style="width:100%;padding:11px;">Simpan Perubahan Status</button>
+                        <button type="submit" class="btn-adm" style="width:100%;padding:11px;">Simpan Status Pengiriman</button>
                     </div>
                 </form>
             </div>
@@ -123,19 +118,53 @@
                 document.getElementById('detDateSub').textContent = `Dipesan pada ${IarhStore.formatDateTimeID(order.tanggal)}`;
                 document.getElementById('detInvoiceLink').href = `../invoice.html?order_id=${order.id}`;
 
-                // Return request banner
+                // Cancellation or Return request banner
                 const retHost = document.getElementById('returnAlertHost');
-                if (order.alasan_pengembalian || order.status_pesanan.includes('Pengembalian')) {
+                if (order.status_pesanan === 'Pembatalan Diajukan') {
                     retHost.innerHTML = `
                         <div class="panel-card" style="border-color:#b91c1c;background:#fef2f2;">
                             <div class="panel-card-body">
                                 <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
-                                    <strong style="color:#991b1b;font-size:14px;">Pengajuan Pengembalian Barang dari Pembeli</strong>
+                                    <strong style="color:#991b1b;font-size:14px;">Pengajuan Pembatalan Pesanan dari Pembeli</strong>
                                     <span class="adm-badge danger">${IarhStore.escapeHtml(order.status_pesanan)}</span>
                                 </div>
                                 <p style="font-size:13px;color:#7f1d1d;background:#fff;padding:12px 14px;border-radius:4px;border:1px solid #fecaca;margin-bottom:12px;">
                                     <strong>Alasan Pembeli:</strong> "${IarhStore.escapeHtml(order.alasan_pengembalian || 'Tidak ada catatan.')}"
                                 </p>
+                                <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                                    <button type="button" id="approveCancelBtn" class="btn-adm danger">Setujui Pembatalan</button>
+                                    <button type="button" id="rejectCancelBtn" class="btn-adm outline">Tolak Pembatalan</button>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                    document.getElementById('approveCancelBtn').onclick = async () => {
+                        IarhStore.resolveCancelByAdmin(order.id, true);
+                        await IarhStore.waitForSync();
+                        IarhAdmin.showToast('Pengajuan pembatalan disetujui & stok dikembalikan.');
+                        renderPage();
+                    };
+                    document.getElementById('rejectCancelBtn').onclick = async () => {
+                        IarhStore.resolveCancelByAdmin(order.id, false);
+                        await IarhStore.waitForSync();
+                        IarhAdmin.showToast('Pengajuan pembatalan ditolak.');
+                        renderPage();
+                    };
+                } else if (order.alasan_pengembalian || order.status_pesanan.includes('Pengembalian') || order.status_pesanan === 'Dibatalkan') {
+                    const bannerTitle = order.status_pesanan === 'Dibatalkan'
+                        ? 'Pesanan Dibatalkan'
+                        : 'Pengajuan Pengembalian Barang dari Pembeli';
+                    retHost.innerHTML = `
+                        <div class="panel-card" style="border-color:#b91c1c;background:#fef2f2;">
+                            <div class="panel-card-body">
+                                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
+                                    <strong style="color:#991b1b;font-size:14px;">${bannerTitle}</strong>
+                                    <span class="adm-badge danger">${IarhStore.escapeHtml(order.status_pesanan)}</span>
+                                </div>
+                                ${order.alasan_pengembalian ? `
+                                <p style="font-size:13px;color:#7f1d1d;background:#fff;padding:12px 14px;border-radius:4px;border:1px solid #fecaca;margin-bottom:12px;">
+                                    <strong>Alasan Pembeli:</strong> "${IarhStore.escapeHtml(order.alasan_pengembalian)}"
+                                </p>` : ''}
                                 ${order.status_pesanan === 'Pengembalian Diajukan' ? `
                                     <div style="display:flex;gap:10px;flex-wrap:wrap;">
                                         <button type="button" id="approveRetBtn" class="btn-adm danger">Setujui Pengembalian</button>
@@ -146,13 +175,15 @@
                         </div>
                     `;
                     if (document.getElementById('approveRetBtn')) {
-                        document.getElementById('approveRetBtn').onclick = () => {
-                            IarhStore.updateOrderStatusByAdmin(order.id, 'Pengembalian Disetujui', order.status_pembayaran);
+                        document.getElementById('approveRetBtn').onclick = async () => {
+                            IarhStore.updateOrderStatusByAdmin(order.id, 'Pengembalian Disetujui');
+                            await IarhStore.waitForSync();
                             IarhAdmin.showToast('Pengembalian disetujui.');
                             renderPage();
                         };
-                        document.getElementById('rejectRetBtn').onclick = () => {
-                            IarhStore.updateOrderStatusByAdmin(order.id, 'Pengembalian Ditolak', order.status_pembayaran);
+                        document.getElementById('rejectRetBtn').onclick = async () => {
+                            IarhStore.updateOrderStatusByAdmin(order.id, 'Pengembalian Ditolak');
+                            await IarhStore.waitForSync();
                             IarhAdmin.showToast('Pengembalian ditolak.');
                             renderPage();
                         };
@@ -161,12 +192,17 @@
                     retHost.innerHTML = '';
                 }
 
-                // Status options
-                const statuses = ['Menunggu Pembayaran', 'Diproses', 'Dikemas', 'Dikirim', 'Pengembalian Diajukan', 'Pengembalian Disetujui', 'Pengembalian Ditolak', 'Dibatalkan'];
-                if (order.status_pesanan === 'Selesai') statuses.push('Selesai');
+                // Status options (Admin only manages fulfillment: Diproses -> Dikemas -> Dikirim; payment status is automatic)
+                const statuses = ['Diproses', 'Dikemas', 'Dikirim'];
+                if (!statuses.includes(order.status_pesanan)) {
+                    statuses.unshift(order.status_pesanan);
+                }
                 const stSelect = document.getElementById('status_pesanan');
                 stSelect.innerHTML = statuses.map(s => `<option value="${s}" ${order.status_pesanan === s ? 'selected' : ''}>${s}</option>`).join('');
-                document.getElementById('status_pembayaran').value = order.status_pembayaran;
+                const payReadonly = document.getElementById('statusPembayaranReadonly');
+                if (payReadonly) {
+                    payReadonly.textContent = `${order.status_pembayaran} (Otomatis)`;
+                }
 
                 // Buyer & Shipping
                 document.getElementById('buyerInfoBox').innerHTML = `
@@ -177,7 +213,11 @@
                 document.getElementById('shippingInfoBox').innerHTML = `
                     <div style="margin-bottom:8px;"><span style="color:#777;display:block;font-size:11px;text-transform:uppercase;">Alamat Tujuan</span><span>${IarhStore.escapeHtml(order.alamat_pengiriman)}</span></div>
                     ${order.catatan ? `<div style="margin-bottom:8px;"><span style="color:#777;display:block;font-size:11px;text-transform:uppercase;">Catatan Pembeli</span><em>"${IarhStore.escapeHtml(order.catatan)}"</em></div>` : ''}
-                    <div style="display:flex;justify-content:space-between;border-top:1px solid rgba(0,0,0,0.06);padding-top:8px;">
+                    <div style="display:flex;justify-content:space-between;border-top:1px solid rgba(0,0,0,0.06);padding-top:8px;margin-bottom:4px;">
+                        <span style="color:#777;">Kurir Pengiriman</span>
+                        <strong>${IarhStore.escapeHtml(order.kurir || 'Reguler')}</strong>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;">
                         <span style="color:#777;">Metode Pembayaran</span>
                         <strong>${IarhStore.escapeHtml(order.metode_pembayaran)}</strong>
                     </div>
@@ -217,12 +257,12 @@
                 document.getElementById('detTotal').textContent = IarhStore.formatRupiah(order.total_pembayaran);
             }
 
-            document.getElementById('statusUpdateForm').onsubmit = (e) => {
+            document.getElementById('statusUpdateForm').onsubmit = async (e) => {
                 e.preventDefault();
                 const stOrd = document.getElementById('status_pesanan').value;
-                const stPay = document.getElementById('status_pembayaran').value;
-                IarhStore.updateOrderStatusByAdmin(orderId, stOrd, stPay);
-                IarhAdmin.showToast(`Status pesanan berhasil diperbarui menjadi: ${stOrd}`);
+                IarhStore.updateOrderStatusByAdmin(orderId, stOrd);
+                await IarhStore.waitForSync();
+                IarhAdmin.showToast(`Status pengiriman berhasil diperbarui menjadi: ${stOrd}`);
                 renderPage();
             };
 

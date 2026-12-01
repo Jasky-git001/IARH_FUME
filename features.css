@@ -945,6 +945,33 @@
 }
 
 /* Modal Dialog (pure JS/CSS replacement for SweetAlert) */
+.cart-select-all-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: #111;
+    cursor: pointer;
+    font-weight: 500;
+}
+
+.cart-select-all-label input,
+.cart-item-check {
+    width: 17px;
+    height: 17px;
+    accent-color: #111;
+    cursor: pointer;
+}
+
+.cart-check-wrap {
+    display: inline-flex;
+    align-items: center;
+    margin-right: 16px;
+    cursor: pointer;
+}
+
 .iarh-modal-backdrop {
     position: fixed;
     inset: 0;

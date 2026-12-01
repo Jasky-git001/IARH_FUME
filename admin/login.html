@@ -29,14 +29,6 @@
             <button type="submit" class="btn-adm" style="width:100%;padding:13px;">Masuk ke Dashboard Admin</button>
         </form>
 
-        <div style="margin-top:20px;padding:14px;background:#fafafa;border:1px dashed rgba(0,0,0,0.2);border-radius:4px;font-size:12px;color:#444;line-height:1.6;">
-            <strong>Akun Demo Admin:</strong><br>
-            Username: <code>admin</code> &nbsp;|&nbsp; Password: <code>admin123</code>
-            <div style="margin-top:8px;">
-                <button type="button" id="fillDemoAdm" class="btn-adm outline" style="padding:5px 10px;font-size:10px;">Isi Otomatis Akun Admin</button>
-            </div>
-        </div>
-
         <div style="margin-top:22px;padding-top:18px;border-top:1px solid rgba(0,0,0,0.08);text-align:center;">
             <a href="../index.html" style="font-size:12px;color:#555;text-decoration:underline;">← Kembali ke Halaman Utama Toko</a>
         </div>
@@ -56,11 +48,6 @@
                 errBox.textContent = flash.message;
                 errBox.style.display = 'flex';
             }
-
-            document.getElementById('fillDemoAdm').onclick = () => {
-                document.getElementById('username').value = 'admin';
-                document.getElementById('password').value = 'admin123';
-            };
 
             document.getElementById('admLoginForm').onsubmit = async (e) => {
                 e.preventDefault();

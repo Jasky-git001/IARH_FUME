@@ -1185,6 +1185,24 @@
             saveDB(db);
         },
 
+        setSelectedCartIds(ids) {
+            const s = getSession();
+            s.selected_cart_ids = Array.isArray(ids) ? ids.map(Number) : [];
+            saveSession(s);
+        },
+
+        getSelectedCartIds() {
+            const s = getSession();
+            return Array.isArray(s.selected_cart_ids) ? s.selected_cart_ids.map(Number) : null;
+        },
+
+        getSelectedCartItems(userId) {
+            const all = this.getCartItems(userId);
+            const selected = this.getSelectedCartIds();
+            if (!selected || selected.length === 0) return all;
+            return all.filter(it => selected.includes(it.cart_id));
+        },
+
         setBuyNowItem(productId, jumlah = 1) {
             if (this.isAdminLoggedIn()) {
                 return { ok: false, error: 'Akun Admin tidak dapat melakukan checkout.', code: 'admin_blocked' };
@@ -1223,7 +1241,7 @@
         },
 
         // Orders & Checkout
-        createOrder({ mode, alamat_pengiriman, catatan, ongkir, metode_pembayaran }) {
+        createOrder({ mode, alamat_pengiriman, catatan, ongkir, kurir, metode_pembayaran }) {
             const user = this.getCurrentUser();
             if (!user) return { ok: false, error: 'Silakan login terlebih dahulu.' };
 
@@ -1232,15 +1250,24 @@
 
             const db = loadDB();
             let items = [];
+            let selectedCartIds = [];
             if (mode === 'buy_now') {
                 const bn = this.getBuyNowItem();
                 if (bn) items = [bn];
             } else {
-                items = this.getCartItems(user.id);
+                const selected = this.getSelectedCartIds();
+                const allCart = this.getCartItems(user.id);
+                if (selected && selected.length > 0) {
+                    items = allCart.filter(it => selected.includes(it.cart_id));
+                    selectedCartIds = items.map(it => it.cart_id);
+                } else {
+                    items = allCart;
+                    selectedCartIds = items.map(it => it.cart_id);
+                }
             }
 
             if (items.length === 0) {
-                return { ok: false, error: 'Tidak ada produk untuk di-checkout.' };
+                return { ok: false, error: 'Tidak ada produk terpilih untuk di-checkout.' };
             }
 
             // Validate stock
@@ -1253,6 +1280,7 @@
 
             const totalHarga = items.reduce((s, it) => s + it.harga_jual * it.jumlah, 0);
             const shipCost = Number(ongkir ?? 15000);
+            const courierName = String(kurir || 'JNE REG').trim();
             const totalPembayaran = totalHarga + shipCost;
             const now = new Date();
             const dateCompact = `${now.getFullYear()}${pad2(now.getMonth() + 1)}${pad2(now.getDate())}`;
@@ -1261,6 +1289,8 @@
             const invoice = `INV-${dateCompact}-${randCode}`;
             const methodLabel = String(metode_pembayaran || 'Midtrans Sandbox').trim();
             const isCOD = methodLabel.toUpperCase().includes('COD');
+            const rawNote = String(catatan || '').trim();
+            const storedNote = `[Kurir: ${courierName}]${rawNote ? ' ' + rawNote : ''}`;
 
             const order = {
                 id: orderId,
@@ -1268,11 +1298,12 @@
                 invoice,
                 total_harga: totalHarga,
                 ongkir: shipCost,
+                kurir: courierName,
                 total_pembayaran: totalPembayaran,
                 status_pembayaran: 'Menunggu Pembayaran',
                 status_pesanan: isCOD ? 'Diproses' : 'Menunggu Pembayaran',
                 alamat_pengiriman: cleanAddr,
-                catatan: String(catatan || '').trim(),
+                catatan: storedNote,
                 alasan_pengembalian: '',
                 metode_pembayaran: methodLabel,
                 transaction_id: isCOD ? `COD-${dateCompact}-${orderId}` : '',
@@ -1304,7 +1335,11 @@
                 delete s.buy_now_item;
                 saveSession(s);
             } else {
-                db.carts = db.carts.filter(c => c.user_id !== user.id);
+                const idSet = new Set(selectedCartIds);
+                db.carts = db.carts.filter(c => !(c.user_id === user.id && idSet.has(c.id)));
+                const s = getSession();
+                delete s.selected_cart_ids;
+                saveSession(s);
             }
 
             saveDB(db);
@@ -1357,7 +1392,7 @@
             return { ok: true, order, isCOD };
         },
 
-        simulatePayment(orderId, channel) {
+        simulatePayment(orderId, channel, externalTrxId = '') {
             const db = loadDB();
             const order = db.orders.find(o => o.id === Number(orderId));
             if (!order) return { ok: false, error: 'Pesanan tidak ditemukan.' };
@@ -1370,7 +1405,7 @@
             order.status_pembayaran = 'Pembayaran Berhasil';
             order.status_pesanan = 'Diproses';
             order.metode_pembayaran = channel || order.metode_pembayaran || 'QRIS (Midtrans Sandbox)';
-            order.transaction_id = `MID-SB-${trxStamp}-${Math.floor(100 + Math.random() * 900)}`;
+            order.transaction_id = externalTrxId || `MID-SB-${trxStamp}-${Math.floor(100 + Math.random() * 900)}`;
             order.paid_at = toLocalDateTimeStr(now);
 
             // Deduct stock if not already deducted (non-COD)
@@ -1399,7 +1434,46 @@
             return { ok: true, order };
         },
 
+        failPayment(orderId, reason = 'Gagal') {
+            const db = loadDB();
+            const order = db.orders.find(o => o.id === Number(orderId));
+            if (!order) return { ok: false, error: 'Pesanan tidak ditemukan.' };
+            if (order.status_pembayaran === 'Pembayaran Berhasil') return { ok: false, error: 'Pesanan sudah dibayar.' };
+            order.status_pembayaran = reason === 'Kadaluarsa' ? 'Kadaluarsa' : 'Gagal';
+            order.status_pesanan = 'Dibatalkan';
+            saveDB(db);
+            sbRequest('orders', 'PATCH', {
+                status_pembayaran: order.status_pembayaran,
+                status_pesanan: order.status_pesanan
+            }, `?id=eq.${order.id}`);
+            return { ok: true, order };
+        },
+
+        expireStaleOrders() {
+            const db = loadDB();
+            const nowMs = Date.now();
+            const limitMs = 24 * 60 * 60 * 1000;
+            let changed = false;
+            db.orders.forEach(o => {
+                const isCOD = (o.metode_pembayaran || '').toUpperCase().includes('COD');
+                if (!isCOD && o.status_pembayaran === 'Menunggu Pembayaran' && o.status_pesanan === 'Menunggu Pembayaran') {
+                    const t = new Date(String(o.tanggal || '').replace(' ', 'T')).getTime();
+                    if (!isNaN(t) && (nowMs - t) > limitMs) {
+                        o.status_pembayaran = 'Kadaluarsa';
+                        o.status_pesanan = 'Dibatalkan';
+                        changed = true;
+                        sbRequest('orders', 'PATCH', {
+                            status_pembayaran: 'Kadaluarsa',
+                            status_pesanan: 'Dibatalkan'
+                        }, `?id=eq.${o.id}`);
+                    }
+                }
+            });
+            if (changed) saveDB(db);
+        },
+
         getOrderById(orderId) {
+            this.expireStaleOrders();
             const db = loadDB();
             const order = db.orders.find(o => o.id === Number(orderId));
             if (!order) return null;
@@ -1417,8 +1491,17 @@
                         nama_kategori: cat.nama_kategori || 'Signature'
                     };
                 });
+            let kurir = order.kurir || '';
+            let cleanCatatan = String(order.catatan || '');
+            const kurirMatch = cleanCatatan.match(/^\[Kurir:\s*([^\]]+)\]\s*(.*)$/s);
+            if (kurirMatch) {
+                kurir = kurir || kurirMatch[1].trim();
+                cleanCatatan = kurirMatch[2].trim();
+            }
             return {
                 ...order,
+                kurir: kurir || 'Reguler',
+                catatan: cleanCatatan,
                 user_nama: user.nama || 'Pembeli',
                 user_email: user.email || '-',
                 user_hp: user.no_hp || '-',
@@ -1455,21 +1538,65 @@
             return list;
         },
 
-        updateOrderStatusByAdmin(orderId, statusPesanan, statusPembayaran) {
+        updateOrderStatusByAdmin(orderId, statusPesanan) {
             const db = loadDB();
             const order = db.orders.find(o => o.id === Number(orderId));
             if (!order) return { ok: false, error: 'Pesanan tidak ditemukan.' };
+
+            const wasCancelled = order.status_pesanan === 'Dibatalkan';
             order.status_pesanan = statusPesanan;
-            order.status_pembayaran = statusPembayaran;
-            if (statusPembayaran === 'Pembayaran Berhasil' && !order.paid_at) {
-                order.paid_at = toLocalDateTimeStr(new Date());
+
+            // Restore stock once when cancelled if stock had been deducted (COD or paid)
+            const stockWasDeducted = order.status_pembayaran === 'Pembayaran Berhasil' || (order.metode_pembayaran || '').toUpperCase().includes('COD');
+            if (statusPesanan === 'Dibatalkan' && !wasCancelled && stockWasDeducted) {
+                const details = db.order_details.filter(od => od.order_id === order.id);
+                details.forEach(d => {
+                    const prod = db.products.find(p => p.id === d.product_id);
+                    if (prod) {
+                        prod.stok += Number(d.jumlah);
+                        sbRequest('products', 'PATCH', { stok: prod.stok }, `?id=eq.${prod.id}`);
+                    }
+                });
             }
+
             saveDB(db);
             sbRequest('orders', 'PATCH', {
-                status_pesanan: order.status_pesanan,
-                status_pembayaran: order.status_pembayaran,
-                paid_at: order.paid_at ? new Date().toISOString() : null
+                status_pesanan: order.status_pesanan
             }, `?id=eq.${order.id}`);
+            return { ok: true, order };
+        },
+
+        requestCancelByUser(orderId, userId, alasan) {
+            const cleanReason = String(alasan || '').trim();
+            if (!cleanReason) return { ok: false, error: 'Harap tuliskan alasan pembatalan pesanan.' };
+            const db = loadDB();
+            const order = db.orders.find(o => o.id === Number(orderId) && o.user_id === Number(userId));
+            if (!order) return { ok: false, error: 'Pesanan tidak ditemukan.' };
+            if (!['Menunggu Pembayaran', 'Diproses', 'Dikemas'].includes(order.status_pesanan)) {
+                return { ok: false, error: 'Pesanan hanya dapat diajukan pembatalan sebelum barang dikirim.' };
+            }
+            order.status_pesanan = 'Pembatalan Diajukan';
+            order.alasan_pengembalian = cleanReason;
+            saveDB(db);
+            sbRequest('orders', 'PATCH', {
+                status_pesanan: 'Pembatalan Diajukan',
+                alasan_pengembalian: cleanReason
+            }, `?id=eq.${order.id}`);
+            return { ok: true, order };
+        },
+
+        resolveCancelByAdmin(orderId, approve) {
+            const db = loadDB();
+            const order = db.orders.find(o => o.id === Number(orderId));
+            if (!order) return { ok: false, error: 'Pesanan tidak ditemukan.' };
+            if (approve) {
+                return this.updateOrderStatusByAdmin(orderId, 'Dibatalkan');
+            }
+            const isPaidOrCOD = order.status_pembayaran === 'Pembayaran Berhasil' || (order.metode_pembayaran || '').toUpperCase().includes('COD');
+            const nextStatus = isPaidOrCOD ? 'Diproses' : 'Menunggu Pembayaran';
+            order.status_pesanan = nextStatus;
+            saveDB(db);
+            sbRequest('orders', 'PATCH', { status_pesanan: nextStatus }, `?id=eq.${order.id}`);
             return { ok: true, order };
         },
 
@@ -1839,14 +1966,23 @@
                     created_at: p.created_at || ''
                 }));
 
-                const orders = (ordersRaw || []).map(o => ({
-                    ...o,
-                    id: Number(o.id),
-                    user_id: Number(o.user_id),
-                    total_harga: Number(o.total_harga || 0),
-                    ongkir: Number(o.ongkir || 0),
-                    total_pembayaran: Number(o.total_pembayaran || 0)
-                }));
+                const orders = (ordersRaw || []).map(o => {
+                    let kurir = o.kurir || '';
+                    let cleanCat = String(o.catatan || '');
+                    const m = cleanCat.match(/^\[Kurir:\s*([^\]]+)\]\s*(.*)$/s);
+                    if (m) {
+                        kurir = kurir || m[1].trim();
+                    }
+                    return {
+                        ...o,
+                        id: Number(o.id),
+                        user_id: Number(o.user_id),
+                        total_harga: Number(o.total_harga || 0),
+                        ongkir: Number(o.ongkir || 0),
+                        kurir: kurir || 'Reguler',
+                        total_pembayaran: Number(o.total_pembayaran || 0)
+                    };
+                });
                 const orderDetails = (orderDetailsRaw || []).map(od => ({
                     ...od,
                     id: Number(od.id),

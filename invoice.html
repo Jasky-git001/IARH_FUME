@@ -151,6 +151,18 @@
             .invoice-wrapper { padding: 30px; }
             .details { flex-direction: column; gap: 20px; }
         }
+
+        /* Print / Save as PDF support */
+        @media print {
+            .action-container { display: none !important; }
+            body { background: #fff !important; padding: 0 !important; }
+            .invoice-wrapper {
+                box-shadow: none !important;
+                border: none !important;
+                padding: 20px !important;
+                max-width: 100% !important;
+            }
+        }
     </style>
 </head>
 <body>
@@ -159,6 +171,7 @@
     <div class="action-container">
         <a href="index.html" class="btn btn-light">Back to Home</a>
         <button class="btn btn-dark" onclick="sendToWhatsApp()">Konfirmasi WhatsApp</button>
+        <button class="btn btn-light" onclick="window.print()">Print / Save PDF</button>
         <button class="btn btn-dark" onclick="downloadPDF()">Download File PDF</button>
     </div>
 
@@ -227,13 +240,14 @@
     </div>
 
     <script>
-        // 1. AMBIL DATA PESANAN DARI LOCAL STORAGE
-        const orderData = JSON.parse(localStorage.getItem("latestOrder"));
+        // 1. AMBIL DATA PESANAN DARI LOCAL STORAGE (Hanya jika tidak ada ?order_id=...)
+        const _invParams = new URLSearchParams(window.location.search);
+        const orderData = !_invParams.get("order_id") ? JSON.parse(localStorage.getItem("latestOrder")) : null;
 
-        if (!orderData) {
+        if (!_invParams.get("order_id") && !orderData) {
             alert("Tidak ada data pesanan.");
             window.location.href = "index.html";
-        } else {
+        } else if (orderData) {
             // Memasukkan data ke dalam HTML
             document.getElementById("invName").textContent = orderData.name;
             document.getElementById("invPhone").textContent = orderData.phone;
@@ -260,29 +274,32 @@
 
         // 2. FUNGSI DOWNLOAD FILE PDF LANGSUNG
         function downloadPDF() {
-            // Ambil elemen khusus id invoice-content (tombol tidak akan ikut tersimpan)
+            if (typeof html2pdf === 'undefined') {
+                window.print();
+                return;
+            }
             const element = document.getElementById('invoice-content');
-            
-            // Pengaturan nama file dan kualitas
+            const idText = (orderData && orderData.orderId) || document.getElementById('invId').textContent || 'INV';
             const opt = {
                 margin:       0.5,
-                filename:     `Invoice_IARH_FUME_${orderData.orderId}.pdf`,
+                filename:     `Invoice_IARH_FUME_${idText}.pdf`,
                 image:        { type: 'jpeg', quality: 0.98 },
-                html2canvas:  { scale: 2 },
+                html2canvas:  { scale: 2, useCORS: true },
                 jsPDF:        { unit: 'in', format: 'a4', orientation: 'portrait' }
             };
-
-            // Proses download file
             html2pdf().set(opt).from(element).save();
         }
 
         // 3. FUNGSI KONFIRMASI WHATSAPP
         function sendToWhatsApp() {
-            const phone = "6281234567890"; // GANTI DENGAN NOMOR WA TOKO ANDA
+            const phone = "6281234567890";
+            const idText = (orderData && orderData.orderId) || document.getElementById('invId').textContent;
+            const nameText = (orderData && orderData.name) || document.getElementById('invName').textContent;
+            const totalText = orderData ? `Rp ${orderData.total.toLocaleString('id-ID')}` : document.getElementById('invTotal').textContent;
             let text = `Halo IARH FUMÉ, saya ingin konfirmasi pesanan:\n\n`;
-            text += `*Order ID:* ${orderData.orderId}\n`;
-            text += `*Nama:* ${orderData.name}\n`;
-            text += `*Total Pembayaran:* Rp ${orderData.total.toLocaleString('id-ID')}\n\n`;
+            text += `*Order ID:* ${idText}\n`;
+            text += `*Nama:* ${nameText}\n`;
+            text += `*Total Pembayaran:* ${totalText}\n\n`;
             text += `Mohon instruksi pembayarannya. Terima kasih.`;
             
             window.open(`https://wa.me/${phone}?text=${encodeURIComponent(text)}`, "_blank");

@@ -29,6 +29,7 @@
                     <option value="Dikemas">Dikemas</option>
                     <option value="Dikirim">Dikirim</option>
                     <option value="Selesai">Selesai</option>
+                    <option value="Pembatalan Diajukan">Pembatalan Diajukan</option>
                     <option value="Pengembalian Diajukan">Pengembalian Diajukan</option>
                     <option value="Pengembalian Disetujui">Pengembalian Disetujui</option>
                     <option value="Pengembalian Ditolak">Pengembalian Ditolak</option>
@@ -87,7 +88,7 @@
                     const payBadge = o.status_pembayaran === 'Pembayaran Berhasil' ? 'solid' : '';
                     let ordBadge = '';
                     if (o.status_pesanan === 'Selesai') ordBadge = 'solid';
-                    else if (o.status_pesanan.includes('Pengembalian') || o.status_pesanan === 'Dibatalkan') ordBadge = 'danger';
+                    else if (o.status_pesanan.includes('Pengembalian') || o.status_pesanan.includes('Pembatalan') || o.status_pesanan === 'Dibatalkan') ordBadge = 'danger';
 
                     return `
                         <tr>

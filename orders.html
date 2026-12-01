@@ -75,13 +75,14 @@
 
         host.innerHTML = orders.map(ord => {
             const isPaid = ord.status_pembayaran === 'Pembayaran Berhasil';
-            const payBadge = isPaid
-                ? `<span class="status-badge paid">Lunas</span>`
-                : `<span class="status-badge">Menunggu Pembayaran</span>`;
+            let payBadgeClass = 'status-badge';
+            if (isPaid) payBadgeClass = 'status-badge paid';
+            else if (ord.status_pembayaran === 'Gagal' || ord.status_pembayaran === 'Kadaluarsa') payBadgeClass = 'status-badge danger';
+            const payBadge = `<span class="${payBadgeClass}">${IarhStore.escapeHtml(isPaid ? 'Lunas' : ord.status_pembayaran)}</span>`;
 
             let orderBadgeClass = 'status-badge';
             if (ord.status_pesanan === 'Selesai') orderBadgeClass += ' done';
-            else if (ord.status_pesanan.includes('Pengembalian') || ord.status_pesanan === 'Dibatalkan') orderBadgeClass += ' danger';
+            else if (ord.status_pesanan.includes('Pengembalian') || ord.status_pesanan.includes('Pembatalan') || ord.status_pesanan === 'Dibatalkan') orderBadgeClass += ' danger';
             else if (ord.status_pesanan === 'Dikirim') orderBadgeClass += ' info';
 
             const itemsHtml = ord.items.map(it => {
@@ -126,15 +127,21 @@
                 </div>
             ` : '';
 
-            const returnNote = (ord.alasan_pengembalian && ord.status_pesanan.includes('Pengembalian')) ? `
+            const returnNote = (ord.alasan_pengembalian && (ord.status_pesanan.includes('Pengembalian') || ord.status_pesanan.includes('Pembatalan') || ord.status_pesanan === 'Dibatalkan')) ? `
                 <div style="margin:0 24px 20px;padding:14px 16px;background:#fef2f2;border:1px solid #fecaca;border-radius:4px;font-size:12px;color:#991b1b;">
-                    <strong>Status Pengembalian (${IarhStore.escapeHtml(ord.status_pesanan)}):</strong><br>
+                    <strong>Status (${IarhStore.escapeHtml(ord.status_pesanan)}):</strong><br>
                     Alasan Anda: "${IarhStore.escapeHtml(ord.alasan_pengembalian)}"
                 </div>
             ` : '';
 
-            const footBtn = (!isPaid && !ord.metode_pembayaran.toUpperCase().includes('COD') && ord.status_pesanan !== 'Dibatalkan')
-                ? `<a href="payment.html?order_id=${ord.id}" class="btn-solid-sm">Bayar Sekarang (Sandbox)</a>`
+            const canCancel = ['Menunggu Pembayaran', 'Diproses', 'Dikemas'].includes(ord.status_pesanan) && !['Gagal', 'Kadaluarsa'].includes(ord.status_pembayaran);
+            const cancelBtn = canCancel
+                ? `<button type="button" class="btn-outline" data-cancel="${ord.id}" data-inv="${IarhStore.escapeHtml(ord.invoice)}" style="border-color:#b91c1c;color:#b91c1c;">Ajukan Pembatalan</button>`
+                : '';
+
+            const canPay = !isPaid && !ord.metode_pembayaran.toUpperCase().includes('COD') && !['Dibatalkan', 'Pembatalan Diajukan'].includes(ord.status_pesanan) && !['Gagal', 'Kadaluarsa'].includes(ord.status_pembayaran);
+            const footBtn = canPay
+                ? `<a href="payment.html?order_id=${ord.id}" class="btn-solid-sm">Bayar Sekarang</a>`
                 : `<a href="invoice.html?order_id=${ord.id}" target="_blank" class="btn-outline">Download Invoice</a>`;
 
             return `
@@ -143,7 +150,7 @@
                         <div>
                             <strong style="font-family:monospace;font-size:14px;">${IarhStore.escapeHtml(ord.invoice)}</strong>
                             <span style="font-size:12px;color:#777;margin-left:8px;">· ${IarhStore.formatDateTimeID(ord.tanggal)}</span>
-                            <div style="font-size:12px;color:#666;margin-top:4px;">Metode: ${IarhStore.escapeHtml(ord.metode_pembayaran)}</div>
+                            <div style="font-size:12px;color:#666;margin-top:4px;">Metode: ${IarhStore.escapeHtml(ord.metode_pembayaran)} · Kurir: ${IarhStore.escapeHtml(ord.kurir || 'Reguler')}</div>
                         </div>
                         <div style="display:flex;gap:8px;flex-wrap:wrap;">
                             ${payBadge}
@@ -158,7 +165,7 @@
                             <span style="font-size:11px;color:#777;display:block;">Total Tagihan (Termasuk Ongkir ${IarhStore.formatRupiah(ord.ongkir)})</span>
                             <strong style="font-size:16px;">${IarhStore.formatRupiah(ord.total_pembayaran)}</strong>
                         </div>
-                        <div>${footBtn}</div>
+                        <div style="display:flex;gap:10px;flex-wrap:wrap;">${cancelBtn}${footBtn}</div>
                     </div>
                 </div>
             `;
@@ -199,9 +206,32 @@
                 renderOrders();
             };
         });
+
+        host.querySelectorAll('[data-cancel]').forEach(btn => {
+            btn.onclick = async () => {
+                const id = Number(btn.getAttribute('data-cancel'));
+                const inv = btn.getAttribute('data-inv');
+                const reason = await IarhUI.openConfirmModal({
+                    title: 'Ajukan Pembatalan Pesanan',
+                    message: `Tuliskan alasan pengajuan pembatalan untuk pesanan ${inv} (akan ditinjau oleh Admin sebelum barang dikirim):`,
+                    confirmText: 'Kirim Pengajuan',
+                    withInput: true,
+                    inputPlaceholder: 'Contoh: Salah pilih varian parfum atau ingin ubah alamat...'
+                });
+                if (!reason) return;
+                const res = IarhStore.requestCancelByUser(id, user.id, reason);
+                if (!res.ok) return IarhUI.showToast(res.error, true);
+                await IarhStore.waitForSync();
+                IarhUI.showToast(`Pengajuan pembatalan untuk ${inv} telah dikirim ke Admin.`);
+                renderOrders();
+            };
+        });
     }
 
     renderOrders();
+    window.addEventListener('iarh:synced', (e) => {
+        if (e.detail && e.detail.changed) renderOrders();
+    });
 })();
 </script>
 </body>
