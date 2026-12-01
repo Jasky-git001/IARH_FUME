@@ -898,7 +898,7 @@
 
         // Fix BNI logo bug in original checkout.html
         const bniImg = document.querySelector('input[name="sub_bank"][value="BNI"] + .payment-card img');
-        if (bniImg) bniImg.src = 'bank/BNI.webp';
+        if (bniImg) bniImg.src = 'bank/BNI.png';
 
         const params = new URLSearchParams(window.location.search);
         const mode = params.get('mode') === 'buy_now' ? 'buy_now' : 'cart';
@@ -951,7 +951,7 @@
             shipWrap.innerHTML = `
                 <h2 style="margin-top: 20px;">Kurir &amp; Pengiriman</h2>
                 <select id="courierSelect" class="form-control" style="margin-bottom: 16px;">
-                    ${COURIERS.map((c, idx) => `<option value="${idx}" ${c.default ? 'selected' : ''}>${c.name} (${c.eta}) — ${Store.formatRupiah(c.cost)}</option>`).join('')}
+                    ${COURIERS.map((c, idx) => `<option value="${idx}" ${c.default ? 'selected' : ''}>${c.name} (${c.eta}) = ${Store.formatRupiah(c.cost)}</option>`).join('')}
                 </select>
             `;
             noteInput.insertAdjacentElement('afterend', shipWrap);
